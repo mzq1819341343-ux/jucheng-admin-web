@@ -22,7 +22,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
         合伙人（<span className="en">partner</span>）
       </>
     ),
-    can: "被授权板块的经营汇总：仪表盘、报表（含工资成本、净利暂定）、两店对比、刷新状态。",
+    can: "被授权板块的经营汇总：仪表盘、报表（含工资成本、净利暂定）、多店对比、刷新状态。",
     cannot: "成员管理只读；未授权板块不可见、不可直进；不能改数据。",
   },
   {

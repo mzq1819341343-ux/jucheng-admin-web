@@ -276,6 +276,29 @@ const rows = scope === "combined"? FALLBACK_COMBINED: FALLBACK_STORES.filter((r)
 return { rows: role === "staff"? stripSensitive(rows): rows, fromDb: false};
 }
 
+/** 除公司合计外的各店月度行。新店的 scope 会一起回来，不在这里写死店名。 */
+export async function getStoreMetrics(
+  role: Role
+): Promise<{ rows: MetricRow[]; fromDb: boolean }> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createServerSupabase();
+      const table = role === "staff" ? "v_ops_metrics" : "monthly_metrics";
+      const { data, error } = await supabase
+        .from(table)
+        .select("*")
+        .neq("scope", "combined")
+        .order("month", { ascending: true });
+      if (!error && data && data.length > 0) {
+        return { rows: data as MetricRow[], fromDb: true };
+      }
+    } catch {
+      // 用兜底数据
+    }
+  }
+  return { rows: role === "staff" ? stripSensitive(FALLBACK_STORES) : FALLBACK_STORES, fromDb: false };
+}
+
 export async function getAllMembers(): Promise<{
 members: Profile[];
 accessByUser: Record<string, string[]>;

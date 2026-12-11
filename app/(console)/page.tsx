@@ -8,6 +8,7 @@ import {
   getCurrentUser,
   getMyBusinesses,
   getMetrics,
+  getStoreMetrics,
   canAccessBusiness,
   canSeeSensitive,
   getStoreCosts,
@@ -57,6 +58,7 @@ import {
   shanghaiYearMonth,
 } from "@/lib/salary-realtime";
 import { STORE_LABEL, STORE_SHORT_LABEL, COST_TYPE_LABEL, type CostType, type StoreScope } from "@/lib/stores";
+import { listOperatingStores } from "@/lib/store-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -231,11 +233,10 @@ async function OverviewContent({
   const withData = hasAihuishou && sensitive;
   const canReadPayroll = (user.role === "owner" || user.role === "partner") && realMode(user);
   const rosterKnown = user.role === "owner" || user.role === "partner";
-  const [combinedMetrics, wandaMetrics, friendshipMetrics, costs, expenseInput, detailRows, allClaims, refreshMarker, latestDraftMonth, dbStores, salesTargets, employees] =
+  const [combinedMetrics, storeMetrics, costs, expenseInput, detailRows, allClaims, refreshMarker, latestDraftMonth, dbStores, salesTargets, employees] =
     await Promise.all([
       getMetrics("combined", user.role),
-      hasAihuishou ? getMetrics("wanda", user.role) : Promise.resolve({ rows: [] as MetricRow[], fromDb: false }),
-      hasAihuishou ? getMetrics("friendship", user.role) : Promise.resolve({ rows: [] as MetricRow[], fromDb: false }),
+      hasAihuishou ? getStoreMetrics(user.role) : Promise.resolve({ rows: [] as MetricRow[], fromDb: false }),
       withData ? getStoreCosts(user) : Promise.resolve<StoreCost[]>([]),
       withData
         ? getExpenseOperatingInput(user)
@@ -271,19 +272,40 @@ async function OverviewContent({
   });
   const latestOp = latest ? operating.months.find((m) => m.month === latest.month) : undefined;
   const selectedOp = operating.months.find((m) => m.month === selected);
-  const storeOptions: StoreOption[] =
+  const metricsByScope = new Map<string, MetricRow[]>();
+  for (const row of storeMetrics.rows) {
+    const list = metricsByScope.get(row.scope) ?? [];
+    list.push(row);
+    metricsByScope.set(row.scope, list);
+  }
+  const roster =
     dbStores.length > 0
       ? dbStores
       : (["wanda", "friendship"] as const).map((id) => ({ id, name: STORE_LABEL[id] }));
+  const realOwner = user.role === "owner" && realMode(user);
+  const [payroll, sales] = await Promise.all([
+    canReadPayroll ? loadPayrollTotals(selected) : Promise.resolve<RealtimeSalaryResponse | null>(null),
+    hasAihuishou
+      ? readDailySalesForOwner({ role: realOwner ? user.role : null, month: selected })
+      : Promise.resolve(null),
+  ]);
+  const storeOptions: StoreOption[] = listOperatingStores({
+    roster,
+    metricScopes: [...metricsByScope.keys()],
+    dailyNames: sales && sales.ok ? sales.detail.map((row) => row.store_name) : [],
+    costScopes: costs.map((cost) => cost.scope),
+    pinFirst: ["wanda", "friendship"],
+    includeIdleRoster: true,
+  });
+  const targetStores: StoreOption[] = listOperatingStores({
+    roster,
+    pinFirst: ["wanda", "friendship"],
+    includeIdleRoster: true,
+  });
   const storeFilter = storeOptions.some((store) => store.id === storeParam) ? storeParam! : "all";
   const storeName = storeOptions.find((store) => store.id === storeFilter)?.name ?? null;
-  const scopedRows =
-    storeFilter === "wanda" ? wandaMetrics.rows : storeFilter === "friendship" ? friendshipMetrics.rows : storeFilter === "all" ? rows : [];
+  const scopedRows = storeFilter === "all" ? rows : metricsByScope.get(storeFilter) ?? [];
   const scopedRow = scopedRows.find((row) => row.month === selected);
-  const storeLines = (["friendship", "wanda"] as StoreScope[]).map((scope) => {
-    const source = scope === "wanda" ? wandaMetrics.rows : friendshipMetrics.rows;
-    return { scope, row: source.find((r) => r.month === selected) };
-  });
   const recycle = typeof scopedRow?.profit === "number" ? scopedRow.profit : null;
   const achievement = recycleAchievement({
     targets: salesTargets.ok ? salesTargets.rows : [],
@@ -305,13 +327,6 @@ async function OverviewContent({
     : achievement.target === null
       ? "回收目标未设定"
       : `${storeName ? `${storeName} · ` : ""}回收目标 ${money(achievement.target)} 元`;
-  const realOwner = user.role === "owner" && realMode(user);
-  const [payroll, sales] = await Promise.all([
-    canReadPayroll ? loadPayrollTotals(selected) : Promise.resolve<RealtimeSalaryResponse | null>(null),
-    hasAihuishou
-      ? readDailySalesForOwner({ role: realOwner ? user.role : null, month: selected })
-      : Promise.resolve(null),
-  ]);
   const salesView = sales && sales.ok
     ? presentDailySales(sales.detail, storeFilter === "all" ? null : storeName)
     : null;
@@ -524,7 +539,7 @@ async function OverviewContent({
             {user.role === "owner" ? (
               <PersonStoreTargetForm
                 month={selected}
-                stores={storeOptions}
+                stores={targetStores}
                 people={employees.map((person) => ({
                   id: person.id,
                   person_name: person.person_name,

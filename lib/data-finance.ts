@@ -62,7 +62,7 @@ total_commission: number | null;
 
 export interface StoreCost {
 id: string;
-scope: StoreScope;
+scope: string;
 month: string;
 cost_type: CostType;
 amount: number;
@@ -432,7 +432,7 @@ month: string
 const rows = costs.filter((c) => c.month === month);
 const total = rows.reduce((s, c) => s + (c.amount ?? 0), 0);
 const items = rows
-.map((c) => `${STORE_SHORT_LABEL[c.scope]}${COST_TYPE_LABEL[c.cost_type]} ${money2(c.amount)}`)
+.map((c) => `${c.scope === "wanda" || c.scope === "friendship" ? STORE_SHORT_LABEL[c.scope] : c.scope}${COST_TYPE_LABEL[c.cost_type]} ${money2(c.amount)}`)
 .join("、");
 const missingStores = (Object.keys(STORE_LABEL) as StoreScope[]).filter(
 (s) => !rows.some((c) => c.scope === s)

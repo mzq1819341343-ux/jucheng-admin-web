@@ -272,12 +272,15 @@ describe("compare store cells", () => {
 describe("compare page source", () => {
   it("reads daily totals through the shared owner reader and leaves the overview page alone", () => {
     const lib = readFileSync(new URL("./compare-months.ts", import.meta.url), "utf8");
+    const loader = readFileSync(new URL("./compare-load.ts", import.meta.url), "utf8");
     const page = readFileSync(new URL("../app/(console)/business/aihuishou/compare/page.tsx", import.meta.url), "utf8");
     const overview = readFileSync(new URL("../app/(console)/page.tsx", import.meta.url), "utf8");
     assert.match(lib, /presentDailySales/);
-    assert.match(page, /readDailySalesForOwner/);
+    assert.match(loader, /readDailySalesForOwner/);
+    assert.match(page, /loadGapDaily/);
     assert.match(page, /compare-filter-label">年份/);
     assert.match(page, /compare-filter-label">月份/);
+    assert.match(page, /多店对比/);
     assert.equal(lib.includes("ALLOW_EMPLOYEE_DRAFT_WRITE"), false);
     assert.equal(lib.includes("salary_realtime"), false);
     assert.equal(page.includes("ALLOW_EMPLOYEE_DRAFT_WRITE"), false);

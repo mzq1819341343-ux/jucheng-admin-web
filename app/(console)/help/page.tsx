@@ -39,7 +39,7 @@ export default function HelpPage() {
         <h2 className="section-title">手机上怎么看</h2>
         <div className="card">
           <p style={{ margin: 0 }}>
-            手机打开本站即同一套页面：导航收进右上角菜单，总览先看英雄区净利；宽表（两店对比、权限矩阵、成本明细）在卡片内左右滑动查看，不会撑破屏幕。
+            手机打开本站即同一套页面：导航收进右上角菜单，总览先看英雄区净利；宽表（多店对比、权限矩阵、成本明细）在卡片内左右滑动查看，不会撑破屏幕。
           </p>
           <figure className="help-shot">
             <a href="/help-shots/mobile-overview.png" target="_blank" rel="noreferrer">
@@ -82,7 +82,7 @@ export default function HelpPage() {
                 <td>—</td>
               </tr>
               <tr>
-                <td>经营报表 / 两店对比（单量 / 分润 / 上门）</td>
+                <td>经营报表 / 多店对比（单量 / 分润 / 上门）</td>
                 <td>可见</td>
                 <td>—（汇总数据）</td>
                 <td>可见</td>
@@ -443,7 +443,7 @@ export default function HelpPage() {
               <strong>拆成本：</strong>展开总览「成本拆解」，或进爱回收仪表盘（/business/aihuishou）看花费拆解下钻——工资、门店成本、报销各占多少，逐层展开到门店与类型。
             </li>
             <li>
-              <strong>比两店：</strong>进「两店对比」（/business/aihuishou/compare）切换月份，看友谊 vs 万达的分润、门店成本、净利与双利润率并排。
+              <strong>比各店：</strong>进「多店对比」（/business/aihuishou/compare）先选年再选月。有数据的门店并排，现在是友谊和万达；新店的数据进来后会自动多出这家店。
             </li>
             <li>
               <strong>管报销：</strong>进「报销」（/expenses）新建报销单，点行内状态在已报销 / 未报销间切换；顶栏看未报销合计与超期笔数，需要留档时导出 CSV / Excel。
@@ -479,9 +479,9 @@ export default function HelpPage() {
           <figure className="help-shot">
             <a href="/help-shots/compare.png" target="_blank" rel="noreferrer">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/help-shots/compare.png" alt="两店对比：友谊与万达同月分润、门店成本、净利与双利润率并排" loading="lazy" />
+              <img src="/help-shots/compare.png" alt="多店对比：友谊与万达同月分润、门店成本、净利与双利润率并排" loading="lazy" />
             </a>
-            <figcaption>示例截图（演示数据）：两店对比——同月双店大卡并排（分润、门店成本、扣成本后净利、双利润率）。截图刷新：2026-10-30；点图看大图。</figcaption>
+            <figcaption>示例截图（演示数据）：多店对比——同月双店大卡并排（分润、门店成本、扣成本后净利、双利润率）。截图刷新：2026-10-30；点图看大图。</figcaption>
           </figure>
         </div>
 
@@ -516,8 +516,8 @@ export default function HelpPage() {
               <strong>看总览（/）：</strong>看公司经营摘要与爱回收板块——扣成本后净利、双利润率、年回报与成本拆解（默认折叠，展开看分项）。
             </li>
             <li>
-              <strong>看报表与两店对比：</strong>进爱回收「经营报表」（/business/aihuishou/reports）与「两店对比」（/business/aihuishou/compare），
-              看两店分润、门店成本、扣成本后净利与利润率并排和逐月走势。
+              <strong>看报表与多店对比：</strong>进爱回收「经营报表」（/business/aihuishou/reports）与「多店对比」（/business/aihuishou/compare），
+              看各店分润、门店成本、扣成本后净利与利润率并排和逐月走势。
             </li>
             <li>
               <strong>看报销汇总：</strong>进「报销」（/expenses）只看汇总卡与按月汇总表（合计 / 已报销 / 未报销 / 笔数），可导出月度汇总 CSV / Excel。

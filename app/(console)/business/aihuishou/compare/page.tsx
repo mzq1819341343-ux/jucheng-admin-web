@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { getCurrentUser, getMetrics, canSeeSensitive, getStoreCosts, getStores, realMode } from "@/lib/data";
+import { getCurrentUser, getStoreMetrics, canSeeSensitive, getStoreCosts, getStores, realMode } from "@/lib/data";
 import {
   assembleStoreYear,
   compareSalesLabel,
+  compareUnavailableText,
   compareYears,
   dailyMonthHasSales,
   formatCompareSales,
@@ -12,35 +13,32 @@ import {
   sumCompareCosts,
   sumCompareSales,
   type CompareCell,
-  type DailyMonthRead,
 } from "@/lib/compare-months";
-import { readDailySalesForOwner } from "@/lib/daily-person-store-sales";
-import type { StoreOption } from "@/lib/monthly-sales-targets";
-import { STORE_LABEL, type StoreScope } from "@/lib/stores";
+import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
+import { STORE_LABEL } from "@/lib/stores";
+import { listOperatingStores, type NamedStore } from "@/lib/store-catalog";
 import { money2, pct } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 /**
- * 两店对比：先选年，再选该年的月份。
- * 2026-01 至 2026-09 仍走月度分润（lib/compare-months → buildStoreComparison）。
- * 没有月度分润的月份，老板按经营概览同一套按日门店回收合计；没有非零回收显示「暂无」。
- * 净利暂定与利润率仍只在月度口径完整的月份出数（当前仅 2026-09）。
+ * 多店对比：先选年，再选该年的月份。有数据的店并排。
+ * 2026-01 至 2026-09 仍走月度分润。没有月度分润的月份，老板按经营概览同一套按日门店回收合计。
+ * 上门组不是门店。净利暂定与利润率仍只在月度口径完整的月份出数（当前仅 2026-09）。
  */
 
-function unavailableText(user: { demo: boolean; role: string }): string {
-  if (user.demo) return "没有按日实绩";
-  if (user.role !== "owner") return "仅老板可看";
-  return "暂时读不到";
-}
+const FALLBACK_ROSTER: NamedStore[] = [
+  { id: "friendship", name: STORE_LABEL.friendship },
+  { id: "wanda", name: STORE_LABEL.wanda },
+];
 
 function StoreCard({
-  scope,
+  store,
   cell,
   sensitive,
   unavailable,
 }: {
-  scope: StoreScope;
+  store: NamedStore;
   cell: CompareCell | undefined;
   sensitive: boolean;
   unavailable: string;
@@ -51,8 +49,8 @@ function StoreCard({
   const label = cell ? compareSalesLabel(cell.sales) : "当月分润";
   const net = cell?.netAfterCosts ?? null;
   return (
-    <section className="card compare-card" aria-label={`${STORE_LABEL[scope]} ${cell?.month ?? ""} 对比`}>
-      <div className="compare-store">{STORE_LABEL[scope]}</div>
+    <section className="card compare-card" aria-label={`${store.name} ${cell?.month ?? ""} 对比`}>
+      <div className="compare-store">{store.name}</div>
       <div className="compare-main">
         <span>{label}</span>
         <strong className={sales.numeric ? undefined : "compare-note-value"}>
@@ -106,29 +104,24 @@ export default async function ComparePage({
   const user = await getCurrentUser();
   const sensitive = canSeeSensitive(user.role);
   const realOwner = user.role === "owner" && realMode(user);
-  const [wanda, friendship, costs, dbStores] = await Promise.all([
-    getMetrics("wanda", user.role),
-    getMetrics("friendship", user.role),
+  const [storeMetrics, costs, dbStores] = await Promise.all([
+    getStoreMetrics(user.role),
     sensitive ? getStoreCosts(user) : Promise.resolve([]),
-    realOwner ? getStores(user) : Promise.resolve([] as StoreOption[]),
+    getStores(user),
   ]);
 
-  const metricMonths = [...new Set([...wanda.rows, ...friendship.rows].map((row) => row.month))].sort();
+  const metricMonths = [...new Set(storeMetrics.rows.map((row) => row.month))].sort();
   const gaps = monthsNeedingDailyRead(metricMonths);
-  const storeName: Record<StoreScope, string> = {
-    wanda: dbStores.find((store) => store.id === "wanda")?.name || STORE_LABEL.wanda,
-    friendship: dbStores.find((store) => store.id === "friendship")?.name || STORE_LABEL.friendship,
-  };
-  const dailyEntries = await Promise.all(
-    gaps.map(async (month) => {
-      if (!realOwner) return [month, { status: "skipped" } as const] as const;
-      const result = await readDailySalesForOwner({ role: user.role, month });
-      if (!result.ok) return [month, { status: "unavailable" } as const] as const;
-      return [month, { status: "ok", detail: result.detail } as const] as const;
-    }),
-  );
-  const daily: Record<string, DailyMonthRead> = Object.fromEntries(dailyEntries);
-  const names = [storeName.wanda, storeName.friendship];
+  const daily = await loadGapDaily({ role: realOwner ? user.role : null, months: gaps });
+  const roster = dbStores.length > 0 ? dbStores : FALLBACK_ROSTER;
+  const stores = listOperatingStores({
+    roster,
+    metricScopes: storeMetrics.rows.map((row) => row.scope),
+    dailyNames: dailyNamesFromReads(daily),
+    costScopes: costs.map((cost) => cost.scope),
+    pinFirst: ["friendship", "wanda"],
+  });
+  const names = stores.map((store) => store.name);
   const dailySalesMonths = gaps.filter((month) => dailyMonthHasSales(daily[month], names));
   const params = await searchParams;
   const selected = selectCompareMonth({
@@ -137,37 +130,27 @@ export default async function ComparePage({
     monthParam: params.month ?? null,
     yearParam: params.year ?? null,
   });
-  const unavailable = unavailableText(user);
+  const unavailable = compareUnavailableText(user);
   const years = compareYears(metricMonths);
   const yearMonths = selected ? monthsOfYear(selected.year) : [];
-  const friendshipCells = selected
-    ? assembleStoreYear({
-        scope: "friendship",
-        storeName: storeName.friendship,
-        metrics: friendship.rows,
-        storeCosts: costs,
-        year: selected.year,
-        daily,
-      })
+  const boards = selected
+    ? stores.map((store) => ({
+        store,
+        cells: assembleStoreYear({
+          scope: store.id,
+          storeName: store.name,
+          metrics: storeMetrics.rows.filter((row) => row.scope === store.id),
+          storeCosts: costs,
+          year: selected.year,
+          daily,
+        }),
+      }))
     : [];
-  const wandaCells = selected
-    ? assembleStoreYear({
-        scope: "wanda",
-        storeName: storeName.wanda,
-        metrics: wanda.rows,
-        storeCosts: costs,
-        year: selected.year,
-        daily,
-      })
-    : [];
-  const friendshipByMonth = new Map(friendshipCells.map((cell) => [cell.month, cell]));
-  const wandaByMonth = new Map(wandaCells.map((cell) => [cell.month, cell]));
-  const selF = selected ? friendshipByMonth.get(selected.month) : undefined;
-  const selW = selected ? wandaByMonth.get(selected.month) : undefined;
-  const friendshipSalesTotal = sumCompareSales(friendshipCells.map((cell) => cell.sales));
-  const wandaSalesTotal = sumCompareSales(wandaCells.map((cell) => cell.sales));
-  const friendshipCostTotal = sumCompareCosts(friendshipCells);
-  const wandaCostTotal = sumCompareCosts(wandaCells);
+  const byStore = new Map(boards.map((board) => [board.store.id, new Map(board.cells.map((cell) => [cell.month, cell]))]));
+  const selectedCells = boards.map((board) => ({
+    store: board.store,
+    cell: selected ? byStore.get(board.store.id)?.get(selected.month) : undefined,
+  }));
   const colsPerStore = sensitive ? 5 : 2;
 
   return (
@@ -177,9 +160,9 @@ export default async function ComparePage({
           <span className="en">AIHUISHOU · COMPARE</span>
           <span className="eyebrow-cn">业务板块 · 爱回收</span>
         </div>
-        <h1 className="page-title">两店对比</h1>
+        <h1 className="page-title">多店对比</h1>
         <p className="page-desc">
-          友谊 vs 万达同月并排。2026-01 至 2026-09 仍是到店分润，与报表页同一核算来源。没有月度分润的月份，销售用经营概览同一套门店回收按日合计；没有销售数时显示「暂无」，不把 0 当成业绩。营收口径待接入（订单金额数据缺失），利润率（营收）整列「—」，不以分润冒充。
+          同一个月里，有数据的门店并排。2026-01 至 2026-09 仍是到店分润，与报表页同一核算来源。没有月度分润的月份，销售用经营概览同一套门店回收按日合计；没有销售数时显示「暂无」，不把 0 当成业绩。新店的数据进来后会自动多出一列。营收口径待接入（订单金额数据缺失），利润率（营收）整列「—」，不以分润冒充。
         </p>
 
         {selected ? (
@@ -225,10 +208,11 @@ export default async function ComparePage({
               {selected.month} 单月对比
             </h2>
             <div className="compare-grid">
-              <StoreCard scope="friendship" cell={selF} sensitive={sensitive} unavailable={unavailable} />
-              <StoreCard scope="wanda" cell={selW} sensitive={sensitive} unavailable={unavailable} />
+              {selectedCells.map(({ store, cell }) => (
+                <StoreCard key={store.id} store={store} cell={cell} sensitive={sensitive} unavailable={unavailable} />
+              ))}
             </div>
-            {sensitive && selW?.netAfterCosts == null && selF?.netAfterCosts == null ? (
+            {sensitive && selectedCells.every(({ cell }) => cell?.netAfterCosts == null) ? (
               <p className="page-desc" style={{ marginTop: 12 }}>
                 {selected.month} 尚无完整净利口径：净利暂定与利润率显示「—」，待该月工资分摊与已知扣款补齐后出数，不估算（当前仅 2026-09 完整）。
               </p>
@@ -240,100 +224,41 @@ export default async function ComparePage({
                 <thead>
                   <tr>
                     <th rowSpan={2}>月份</th>
-                    <th colSpan={colsPerStore}>石河子友谊商厦店</th>
-                    <th colSpan={colsPerStore}>石河子万达店</th>
+                    {boards.map((board) => (
+                      <th key={board.store.id} colSpan={colsPerStore}>
+                        {board.store.name}
+                      </th>
+                    ))}
                   </tr>
                   <tr>
-                    <th>分润（元）</th>
-                    {sensitive ? (
-                      <>
-                        <th>门店成本（元）</th>
-                        <th>净利暂定·扣成本后（元）</th>
-                        <th>利润率（分润）</th>
-                        <th>
-                          利润率（营收）
-                          <span className="th-note">营收待接入</span>
-                        </th>
-                      </>
-                    ) : (
-                      <th>营收（元）</th>
-                    )}
-                    <th>分润（元）</th>
-                    {sensitive ? (
-                      <>
-                        <th>门店成本（元）</th>
-                        <th>净利暂定·扣成本后（元）</th>
-                        <th>利润率（分润）</th>
-                        <th>
-                          利润率（营收）
-                          <span className="th-note">营收待接入</span>
-                        </th>
-                      </>
-                    ) : (
-                      <th>营收（元）</th>
-                    )}
+                    {boards.map((board) => (
+                      <StoreHead key={board.store.id} sensitive={sensitive} />
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {yearMonths.map((month) => {
-                    const friendshipCell = friendshipByMonth.get(month);
-                    const wandaCell = wandaByMonth.get(month);
-                    return (
-                      <tr key={month} className={month === selected.month ? "row-selected" : undefined}>
-                        <td>{month}</td>
-                        <td>
-                          <SalesCell cell={friendshipCell} unavailable={unavailable} />
-                        </td>
-                        {sensitive ? (
-                          <>
-                            <td>{friendshipCell?.storeCosts == null ? "—" : money2(friendshipCell.storeCosts)}</td>
-                            <td>{friendshipCell?.netAfterCosts == null ? "—" : money2(friendshipCell.netAfterCosts)}</td>
-                            <td>{friendshipCell?.profitMargin == null ? "—" : pct(friendshipCell.profitMargin)}</td>
-                            <td>—</td>
-                          </>
-                        ) : (
-                          <td>—</td>
-                        )}
-                        <td>
-                          <SalesCell cell={wandaCell} unavailable={unavailable} />
-                        </td>
-                        {sensitive ? (
-                          <>
-                            <td>{wandaCell?.storeCosts == null ? "—" : money2(wandaCell.storeCosts)}</td>
-                            <td>{wandaCell?.netAfterCosts == null ? "—" : money2(wandaCell.netAfterCosts)}</td>
-                            <td>{wandaCell?.profitMargin == null ? "—" : pct(wandaCell.profitMargin)}</td>
-                            <td>—</td>
-                          </>
-                        ) : (
-                          <td>—</td>
-                        )}
-                      </tr>
-                    );
-                  })}
+                  {yearMonths.map((month) => (
+                    <tr key={month} className={month === selected.month ? "row-selected" : undefined}>
+                      <td>{month}</td>
+                      {boards.map((board) => (
+                        <StoreCells
+                          key={board.store.id}
+                          cell={byStore.get(board.store.id)?.get(month)}
+                          sensitive={sensitive}
+                          unavailable={unavailable}
+                        />
+                      ))}
+                    </tr>
+                  ))}
                   <tr className="total">
                     <td>合计</td>
-                    <td>{friendshipSalesTotal == null ? "—" : money2(friendshipSalesTotal)}</td>
-                    {sensitive ? (
-                      <>
-                        <td>{money2(friendshipCostTotal)}</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                      </>
-                    ) : (
-                      <td>—</td>
-                    )}
-                    <td>{wandaSalesTotal == null ? "—" : money2(wandaSalesTotal)}</td>
-                    {sensitive ? (
-                      <>
-                        <td>{money2(wandaCostTotal)}</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                      </>
-                    ) : (
-                      <td>—</td>
-                    )}
+                    {boards.map((board) => {
+                      const salesTotal = sumCompareSales(board.cells.map((cell) => cell.sales));
+                      const costTotal = sumCompareCosts(board.cells);
+                      return (
+                        <TotalCells key={board.store.id} salesTotal={salesTotal} costTotal={costTotal} sensitive={sensitive} />
+                      );
+                    })}
                   </tr>
                 </tbody>
               </table>
@@ -342,13 +267,88 @@ export default async function ComparePage({
               {sensitive
                 ? "单店净利暂定 = 该店净利暂定（到店口径，已扣该店工资分摊与已知扣款）− 该店当月门店成本；仅 2026-09 有完整口径，其余月份显示「—」不估算。"
                 : ""}
-              报销为公司级花费，不摊入单店对比（公司口径见报表页与总览）。上门单只看两店合计，不计入单店业绩。
+              报销为公司级花费，不摊入单店对比（公司口径见报表页与总览）。上门单只看各店合计，不计入单店业绩。
               友谊店 2026-02 开业，2026-01 无经营数据。
               2026-11 与 2026-12 的销售数是门店回收按日合计（与经营概览同一读法，只加门店回收，不含网单，不含石河子-聚成云上门组）。没有这家店的非零门店回收时显示「暂无」，不把 0 当成业绩，销售合计也不把这个月记成 0。
             </p>
           </>
         ) : null}
       </main>
+    </>
+  );
+}
+
+function StoreHead({ sensitive }: { sensitive: boolean }) {
+  return (
+    <>
+      <th>分润（元）</th>
+      {sensitive ? (
+        <>
+          <th>门店成本（元）</th>
+          <th>净利暂定·扣成本后（元）</th>
+          <th>利润率（分润）</th>
+          <th>
+            利润率（营收）
+            <span className="th-note">营收待接入</span>
+          </th>
+        </>
+      ) : (
+        <th>营收（元）</th>
+      )}
+    </>
+  );
+}
+
+function StoreCells({
+  cell,
+  sensitive,
+  unavailable,
+}: {
+  cell: CompareCell | undefined;
+  sensitive: boolean;
+  unavailable: string;
+}) {
+  return (
+    <>
+      <td>
+        <SalesCell cell={cell} unavailable={unavailable} />
+      </td>
+      {sensitive ? (
+        <>
+          <td>{cell?.storeCosts == null ? "—" : money2(cell.storeCosts)}</td>
+          <td>{cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)}</td>
+          <td>{cell?.profitMargin == null ? "—" : pct(cell.profitMargin)}</td>
+          <td>—</td>
+        </>
+      ) : (
+        <td>—</td>
+      )}
+    </>
+  );
+}
+
+function TotalCells({
+  salesTotal,
+  costTotal,
+  sensitive,
+}: {
+  salesTotal: number | null;
+  costTotal: number;
+  sensitive: boolean;
+}) {
+  return (
+    <>
+      <td>{salesTotal == null ? "—" : money2(salesTotal)}</td>
+      {sensitive ? (
+        <>
+          <td>{money2(costTotal)}</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+        </>
+      ) : (
+        <td>—</td>
+      )}
     </>
   );
 }

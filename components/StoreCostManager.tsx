@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import type { StoreCost } from "@/lib/data";
-import { STORE_LABEL, COST_TYPE_LABEL, type StoreScope, type CostType } from "@/lib/stores";
+import { STORE_LABEL, COST_TYPE_LABEL, type CostType } from "@/lib/stores";
+import type { NamedStore } from "@/lib/store-catalog";
 import { money2 } from "@/lib/format";
 import { createBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase/config";
 import { runOptimistic } from "@/lib/optimistic";
@@ -17,14 +18,24 @@ export default function StoreCostManager({
   initialCosts,
   demo,
   userId,
+  stores,
 }: {
   initialCosts: StoreCost[];
   demo: boolean;
   userId: string | null;
+  stores?: NamedStore[];
 }) {
+  const storeList: NamedStore[] =
+    stores && stores.length > 0
+      ? stores
+      : [
+          { id: "wanda", name: STORE_LABEL.wanda },
+          { id: "friendship", name: STORE_LABEL.friendship },
+        ];
+  const storeName = (id: string) => storeList.find((store) => store.id === id)?.name ?? (id === "wanda" || id === "friendship" ? STORE_LABEL[id] : id);
   const [costs, setCosts] = useState<StoreCost[]>(initialCosts);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [scope, setScope] = useState<StoreScope>("wanda");
+  const [scope, setScope] = useState(storeList[0]?.id ?? "wanda");
   const [month, setMonth] = useState("");
   const [costType, setCostType] = useState<CostType>("rent");
   const [amount, setAmount] = useState("");
@@ -39,7 +50,7 @@ export default function StoreCostManager({
   const lastUtility = [...initialCosts]
     .filter((c) => c.cost_type === "utilities")
     .sort((a, b) => b.month.localeCompare(a.month) || b.updated_at.localeCompare(a.updated_at))[0];
-  const [uScope, setUScope] = useState<StoreScope>(lastUtility?.scope ?? "wanda");
+  const [uScope, setUScope] = useState(lastUtility?.scope ?? storeList.find((store) => store.id === "wanda")?.id ?? storeList[0]?.id ?? "wanda");
   const [uMonth, setUMonth] = useState(lastUtility?.month ?? "");
   const [uAmount, setUAmount] = useState("");
   const [uNote, setUNote] = useState(
@@ -76,7 +87,7 @@ export default function StoreCostManager({
     return out;
   })();
 
-  function onUScopeChange(s: StoreScope) {
+  function onUScopeChange(s: string) {
     setUScope(s);
     // 备注未被老板改过时才跟随门店预填：万达=智能电表提示，友谊=空。
     if (uNote === "" || uNote === "智能电表自记、按实预付") {
@@ -174,7 +185,7 @@ export default function StoreCostManager({
     setAmount("");
     setNote("");
     setCostType("rent");
-    setScope("wanda");
+    setScope(storeList.find((store) => store.id === "wanda")?.id ?? storeList[0]?.id ?? "wanda");
   }
 
   function startEdit(c: StoreCost) {
@@ -304,9 +315,12 @@ export default function StoreCostManager({
           <div className="form-row">
             <div className="field">
               <label htmlFor="uc-scope">门店</label>
-              <select id="uc-scope" value={uScope} onChange={(e) => onUScopeChange(e.target.value as StoreScope)}>
-                <option value="wanda">{STORE_LABEL.wanda}</option>
-                <option value="friendship">{STORE_LABEL.friendship}</option>
+              <select id="uc-scope" value={uScope} onChange={(e) => onUScopeChange(e.target.value)}>
+                {storeList.map((store) => (
+                  <option key={store.id} value={store.id}>
+                    {store.name}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="field">
@@ -350,13 +364,13 @@ export default function StoreCostManager({
           {uMonthValid ? (
             <div className="access-msg" style={{ margin: "0 0 10px" }}>
               {uExisting
-                ? `${STORE_LABEL[uScope]} ${uMonth} 已有电费 ${money2(uExisting.amount)} 元，本次提交将更新既有行。`
-                : `${STORE_LABEL[uScope]} ${uMonth} 电费尚未录入——未取得，未计入；录入后进入净利与花费拆解。`}
+                ? `${storeName(uScope)} ${uMonth} 已有电费 ${money2(uExisting.amount)} 元，本次提交将更新既有行。`
+                : `${storeName(uScope)} ${uMonth} 电费尚未录入——未取得，未计入；录入后进入净利与花费拆解。`}
             </div>
           ) : null}
           {uMissingMonths.length > 0 ? (
             <div className="access-msg" style={{ margin: "0 0 10px" }}>
-              {STORE_LABEL[uScope]}未录电费月份：
+              {storeName(uScope)}未录电费月份：
               {uMissingMonths.map((m) => (
                 <button
                   key={m}
@@ -385,9 +399,12 @@ export default function StoreCostManager({
         <div className="form-row">
           <div className="field">
             <label htmlFor="sc-scope">门店</label>
-            <select id="sc-scope" value={scope} onChange={(e) => setScope(e.target.value as StoreScope)}>
-              <option value="wanda">{STORE_LABEL.wanda}</option>
-              <option value="friendship">{STORE_LABEL.friendship}</option>
+            <select id="sc-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+              {storeList.map((store) => (
+                <option key={store.id} value={store.id}>
+                  {store.name}
+                </option>
+              ))}
             </select>
           </div>
           <div className="field">
@@ -441,7 +458,7 @@ export default function StoreCostManager({
               {costs.map((c) => (
                 <tr key={c.id}>
                   <td>{c.month}</td>
-                  <td style={{ textAlign: "left" }}>{STORE_LABEL[c.scope]}</td>
+                  <td style={{ textAlign: "left" }}>{storeName(c.scope)}</td>
                   <td>{COST_TYPE_LABEL[c.cost_type]}</td>
                   <td>{money2(c.amount)}</td>
                   <td style={{ textAlign: "left", whiteSpace: "normal" }}>{c.note ?? "—"}</td>

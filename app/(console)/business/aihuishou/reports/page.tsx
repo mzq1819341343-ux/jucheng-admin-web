@@ -1,11 +1,25 @@
 import { Suspense } from "react";
 import { KpiValue } from "@/components/KpiCard";
 import { SectionSkeleton } from "@/components/PageSkeleton";
-import { getCurrentUser, getMetrics, canSeeSensitive, getStoreCosts, getExpenseOperatingInput, storeCostsTotalForMonth, describeMonthCosts, getSiteTargets, type SiteTargetMetric } from "@/lib/data";
+import { getCurrentUser, getMetrics, getStoreMetrics, canSeeSensitive, getStoreCosts, getExpenseOperatingInput, storeCostsTotalForMonth, describeMonthCosts, getSiteTargets, getStores, realMode, type SiteTargetMetric } from "@/lib/data";
 import { TARGET_METRIC_LABEL, buildTargetReviewRows } from "@/lib/targets";
 import TargetReviewExport from "@/components/TargetReviewExport";
-import { buildOperatingMetrics, coverageRange, buildStoreComparison } from "@/lib/operating";
+import { buildOperatingMetrics, coverageRange } from "@/lib/operating";
 import { money, money2, int, pct } from "@/lib/format";
+import {
+  assembleStoreYear,
+  compareUnavailableText,
+  compareYears,
+  formatCompareSales,
+  monthsNeedingDailyRead,
+  monthsOfYear,
+  sumCompareCosts,
+  sumCompareSales,
+  type CompareCell,
+} from "@/lib/compare-months";
+import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
+import { STORE_LABEL } from "@/lib/stores";
+import { listOperatingStores } from "@/lib/store-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -32,13 +46,15 @@ async function ReportsBody() {
   const sensitive = canSeeSensitive(user.role);
   // 指令133 A2 瀑布：六路取数互相独立（只依赖 user / sensitive），由串行 6 层改 Promise.all 一层；
   // 取数条件与角色口径逐条不变（非敏感角色仍走空数组占位，不发查询）。
-  const [combined, wanda, friendship, costs, expenseInput, siteTargets] = await Promise.all([
+  const [combined, wanda, friendship, costs, expenseInput, siteTargets, storeMetrics, dbStores] = await Promise.all([
     getMetrics("combined", user.role),
     getMetrics("wanda", user.role),
     getMetrics("friendship", user.role),
     sensitive ? getStoreCosts(user) : Promise.resolve([]),
     sensitive ? getExpenseOperatingInput(user) : Promise.resolve([]),
     sensitive ? getSiteTargets(user) : Promise.resolve([]),
+    getStoreMetrics(user.role),
+    getStores(user),
   ]);
 
   const rows = combined.rows;
@@ -59,15 +75,38 @@ async function ReportsBody() {
   const sepNetBase = sepOp?.baseNetProfit ?? null;
   const sepNetAdjusted = sepOp?.storeNetProfit ?? null;
   const totalExpense = operating.months.reduce((s, m) => s + m.expenseTotal, 0);
-  // 指令46 B1：两店对比（单店口径，报销不摊入单店；营收无源恒「—」）。
-  const wandaCmp = new Map(
-    buildStoreComparison({ metrics: wanda.rows, storeCosts: costs, scope: "wanda" }).map((m) => [m.month, m])
-  );
-  const friendshipCmp = new Map(
-    buildStoreComparison({ metrics: friendship.rows, storeCosts: costs, scope: "friendship" }).map((m) => [m.month, m])
-  );
-  const wandaCostTotal = [...wandaCmp.values()].reduce((s, m) => s + m.storeCosts, 0);
-  const friendshipCostTotal = [...friendshipCmp.values()].reduce((s, m) => s + m.storeCosts, 0);
+  const compareMetricMonths = [...new Set(storeMetrics.rows.map((row) => row.month))].sort();
+  const compareGaps = monthsNeedingDailyRead(compareMetricMonths);
+  const compareDaily = await loadGapDaily({
+    role: user.role === "owner" && realMode(user) ? user.role : null,
+    months: compareGaps,
+  });
+  const compareStores = listOperatingStores({
+    roster: dbStores.length > 0 ? dbStores : [
+      { id: "wanda", name: STORE_LABEL.wanda },
+      { id: "friendship", name: STORE_LABEL.friendship },
+    ],
+    metricScopes: storeMetrics.rows.map((row) => row.scope),
+    dailyNames: dailyNamesFromReads(compareDaily),
+    costScopes: costs.map((cost) => cost.scope),
+    pinFirst: ["wanda", "friendship"],
+  });
+  const compareYearsInData = compareYears(compareMetricMonths);
+  const compareMonths = compareYearsInData.flatMap((year) => monthsOfYear(year));
+  const compareBoards = compareStores.map((store) => ({
+    store,
+    cells: compareYearsInData.flatMap((year) =>
+      assembleStoreYear({
+        scope: store.id,
+        storeName: store.name,
+        metrics: storeMetrics.rows.filter((row) => row.scope === store.id),
+        storeCosts: costs,
+        year,
+        daily: compareDaily,
+      }),
+    ),
+  }));
+  const compareUnavailable = compareUnavailableText(user);
   // 目标达成复盘仍只读 site_targets（全站月目标）。总览人×店×月目标在
   // monthly_sales_targets，不从这张表回写，也不再把两处说成同一份数据。
   // 实际走经营核算口径：分润/单量取两店合计月度汇总，公司口径净利仅完整
@@ -192,95 +231,59 @@ async function ReportsBody() {
           </>
         ) : null}
 
-        <h2 className="section-title">两店对比（按月，到店口径）</h2>
+        <h2 className="section-title">多店对比（按月，到店口径）</h2>
         <div className="card table-wrap">
           <table className="report">
             <thead>
               <tr>
                 <th rowSpan={2}>月份</th>
-                <th colSpan={sensitive ? 5 : 2}>石河子万达店</th>
-                <th colSpan={sensitive ? 5 : 2}>石河子友谊商厦店</th>
+                {compareBoards.map((board) => (
+                  <th key={board.store.id} colSpan={sensitive ? 5 : 2}>
+                    {board.store.name}
+                  </th>
+                ))}
               </tr>
               <tr>
-                <th>分润（元）</th>
-                <th>营收（元）</th>
-                {sensitive ? (
-                  <>
-                    <th>门店成本（元）</th>
-                    <th>净利暂定·扣成本后（元）</th>
-                    <th>利润率（分润）</th>
-                  </>
-                ) : null}
-                <th>分润（元）</th>
-                <th>营收（元）</th>
-                {sensitive ? (
-                  <>
-                    <th>门店成本（元）</th>
-                    <th>净利暂定·扣成本后（元）</th>
-                    <th>利润率（分润）</th>
-                  </>
-                ) : null}
+                {compareBoards.map((board) => (
+                  <ReportStoreHead key={board.store.id} sensitive={sensitive} />
+                ))}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
-                const w = wandaCmp.get(r.month);
-                const f = friendshipCmp.get(r.month);
-                return (
-                  <tr key={r.month}>
-                    <td>{r.month}</td>
-                    <td>{money2(w?.profit)}</td>
-                    <td>—</td>
-                    {sensitive ? (
-                      <>
-                        <td>{money2(w?.storeCosts)}</td>
-                        <td>{w?.netAfterCosts == null ? "—" : money2(w.netAfterCosts)}</td>
-                        <td>{w?.profitMargin == null ? "—" : pct(w.profitMargin)}</td>
-                      </>
-                    ) : null}
-                    <td>{money2(f?.profit)}</td>
-                    <td>—</td>
-                    {sensitive ? (
-                      <>
-                        <td>{money2(f?.storeCosts)}</td>
-                        <td>{f?.netAfterCosts == null ? "—" : money2(f.netAfterCosts)}</td>
-                        <td>{f?.profitMargin == null ? "—" : pct(f.profitMargin)}</td>
-                      </>
-                    ) : null}
-                  </tr>
-                );
-              })}
+              {compareMonths.map((month) => (
+                <tr key={month}>
+                  <td>{month}</td>
+                  {compareBoards.map((board) => (
+                    <ReportStoreCells
+                      key={board.store.id}
+                      cell={board.cells.find((item) => item.month === month)}
+                      sensitive={sensitive}
+                      unavailable={compareUnavailable}
+                    />
+                  ))}
+                </tr>
+              ))}
               <tr className="total">
                 <td>合计</td>
-                <td>{money2(wandaTotal)}</td>
-                <td>—</td>
-                {sensitive ? (
-                  <>
-                    <td>{money2(wandaCostTotal)}</td>
-                    <td>—</td>
-                    <td>—</td>
-                  </>
-                ) : null}
-                <td>{money2(friendshipTotal)}</td>
-                <td>—</td>
-                {sensitive ? (
-                  <>
-                    <td>{money2(friendshipCostTotal)}</td>
-                    <td>—</td>
-                    <td>—</td>
-                  </>
-                ) : null}
+                {compareBoards.map((board) => (
+                  <ReportTotalCells
+                    key={board.store.id}
+                    salesTotal={sumCompareSales(board.cells.map((cell) => cell.sales))}
+                    costTotal={sumCompareCosts(board.cells)}
+                    sensitive={sensitive}
+                  />
+                ))}
               </tr>
             </tbody>
           </table>
         </div>
         <p className="page-desc" style={{ marginTop: 12 }}>
-          {/* 指令56-1：净利公式脚注仅敏感角色渲染（与仪表盘 55-2 口径一致），店员只看其可见列的口径说明。 */}
           {sensitive
             ? "单店净利暂定 = 该店净利暂定（到店口径，已扣该店工资分摊与已知扣款）− 该店当月门店成本；仅 2026-09 有完整口径，其余月份显示「—」不估算。"
             : ""}
           报销为公司级花费，不摊入单店对比（公司口径见上方汇总）。营收暂无数据源（订单金额大面积缺失），整列显示「—」，不以分润冒充。
           友谊店 2026-02 开业，2026-01 无经营数据。
+          有数据的门店都会出现在这张表里，口径与「多店对比」页相同。2026-11、2026-12 的销售数是门店回收按日合计，不含石河子-聚成云上门组。没有销售数的月份显示「暂无」，不把 0 当成业绩。
         </p>
 
         {sensitive && sepNetAdjusted !== null ? (
@@ -387,6 +390,71 @@ async function ReportsBody() {
             ? ` 2026-09 已在「门店成本」录入 ${money2(sepCostTotal)} 元（${sepCostDesc.items}），爱回收仪表盘的净利暂定已扣除该金额；本表为扣除前口径。`
             : ""}
         </p>
+    </>
+  );
+}
+
+function ReportStoreHead({ sensitive }: { sensitive: boolean }) {
+  return (
+    <>
+      <th>分润（元）</th>
+      <th>营收（元）</th>
+      {sensitive ? (
+        <>
+          <th>门店成本（元）</th>
+          <th>净利暂定·扣成本后（元）</th>
+          <th>利润率（分润）</th>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function ReportStoreCells({
+  cell,
+  sensitive,
+  unavailable,
+}: {
+  cell: CompareCell | undefined;
+  sensitive: boolean;
+  unavailable: string;
+}) {
+  const sales = cell ? formatCompareSales(cell.sales, "table", unavailable).text : "—";
+  return (
+    <>
+      <td>{sales}</td>
+      <td>—</td>
+      {sensitive ? (
+        <>
+          <td>{cell?.storeCosts == null ? "—" : money2(cell.storeCosts)}</td>
+          <td>{cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)}</td>
+          <td>{cell?.profitMargin == null ? "—" : pct(cell.profitMargin)}</td>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function ReportTotalCells({
+  salesTotal,
+  costTotal,
+  sensitive,
+}: {
+  salesTotal: number | null;
+  costTotal: number;
+  sensitive: boolean;
+}) {
+  return (
+    <>
+      <td>{salesTotal == null ? "—" : money2(salesTotal)}</td>
+      <td>—</td>
+      {sensitive ? (
+        <>
+          <td>{money2(costTotal)}</td>
+          <td>—</td>
+          <td>—</td>
+        </>
+      ) : null}
     </>
   );
 }

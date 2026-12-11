@@ -15,6 +15,7 @@ import {
   getCurrentUser as getCurrentUserImpl,
   getMyBusinesses as getMyBusinessesImpl,
   getMetrics as getMetricsImpl,
+  getStoreMetrics as getStoreMetricsImpl,
   getAllMembers as getAllMembersImpl,
   getMemberInvites as getMemberInvitesImpl,
   getFetchLogs as getFetchLogsImpl,
@@ -45,6 +46,7 @@ export * from "./data-finance";
 export const getCurrentUser = cache(getCurrentUserImpl);
 export const getMyBusinesses = cache(getMyBusinessesImpl);
 export const getMetrics = cache(getMetricsImpl);
+export const getStoreMetrics = cache(getStoreMetricsImpl);
 export const getAllMembers = cache(getAllMembersImpl);
 export const getMemberInvites = cache(getMemberInvitesImpl);
 export const getFetchLogs = cache(getFetchLogsImpl);

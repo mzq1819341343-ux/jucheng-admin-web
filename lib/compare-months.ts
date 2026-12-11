@@ -51,7 +51,7 @@ export function monthsOfYear(year: string): string[] {
   return Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`);
 }
 
-/** 该年 12 个月里，两店都没有 monthly_metrics 的月份。这些月才读按日门店回收。 */
+/** 该年 12 个月里，还没有任何店月度行的月份。这些月才读按日门店回收。 */
 export function monthsNeedingDailyRead(metricMonths: string[]): string[] {
   const have = new Set(metricMonths.filter((month) => MONTH_RE.test(month)));
   return compareYears(metricMonths).flatMap((year) => monthsOfYear(year).filter((month) => !have.has(month)));
@@ -139,6 +139,12 @@ export function assembleStoreYear(input: {
       profitMargin: null,
     };
   });
+}
+
+export function compareUnavailableText(user: { demo: boolean; role: string }): string {
+  if (user.demo) return "没有按日实绩";
+  if (user.role !== "owner") return "仅老板可看";
+  return "暂时读不到";
 }
 
 export function compareSalesLabel(sales: CompareSales): "当月分润" | "门店回收" {
