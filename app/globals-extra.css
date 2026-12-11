@@ -745,37 +745,74 @@ footer.site-footer {
   .cat-row .cat-value { font-size: 13px; }
 }
 
-/* ---------- 两店对比（指令52）：月份切换 chips + 双列大字卡 ---------- */
-.month-switch { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 6px; }
+/* ---------- 两店对比：年份 + 月份两排，双列大字卡 ---------- */
+.compare-page { min-width: 0; max-width: 100%; }
+.compare-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.compare-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.compare-filter-label {
+  flex: none;
+  color: var(--label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
 a.chip { text-decoration: none; }
-.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.compare-card { animation: none; }
+.compare-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  min-width: 0;
+}
+.compare-card { animation: none; min-width: 0; }
 .compare-store { font-size: 24px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 14px; }
 .compare-main {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 16px;
+  gap: 12px;
+  min-width: 0;
   padding-bottom: 12px;
   margin-bottom: 6px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: 15px;
 }
+.compare-main > span:first-child { min-width: 0; }
 .compare-main strong {
   color: var(--text);
-  font-size: 36px;
+  min-width: 0;
+  font-size: clamp(18px, 4vw, 36px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   white-space: nowrap;
 }
+.compare-main strong.compare-note-value {
+  font-size: clamp(16px, 2.6vw, 22px);
+  font-weight: 600;
+  white-space: normal;
+  text-align: right;
+}
 .compare-main .compare-unit { font-size: 15px; font-weight: 600; color: var(--label); }
 table.report tr.row-selected td { background: var(--notice-bg); }
 .th-note { display: block; font-size: 11.5px; font-weight: 500; color: var(--faint); letter-spacing: 0; margin-top: 2px; }
 @media (max-width: 720px) {
-  .compare-grid { grid-template-columns: 1fr; }
-  .compare-main strong { font-size: 30px; }
+  .compare-grid { grid-template-columns: minmax(0, 1fr); }
+  .compare-store { font-size: 20px; }
 }
 
 /* ---------- 花费拆解下钻（指令52）：仪表盘净利面板内的可展开层级 ---------- */
