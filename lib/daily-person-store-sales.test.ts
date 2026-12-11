@@ -3,17 +3,21 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   SalesReadError,
+  buildLatestWriteUrl,
   buildReadUrl,
   dailySalesHttp,
   dailySalesReadDecision,
   dailyTotals,
+  formatBeijingMinute,
   formatMoney,
+  groupMoney,
   parseDay,
   parseJsonPreserveDecimals,
   parseMonth,
   personStoreDays,
   presentDailySales,
   readDailySalesForOwner,
+  readLatestDailyWrite,
   trendGeometry,
   trendSeries,
   type DetailRow,
@@ -219,7 +223,53 @@ describe("daily sales aggregation", () => {
     );
     assert.equal(scoped.daily.length, 1);
     assert.equal(scoped.recycleStoreTotal, "8.00");
+    assert.equal(scoped.onlineTotal, "0.00");
     assert.deepEqual(scoped.storeRecycle.map((row) => row.name), ["示例店"]);
+    assert.equal(normalized.onlineTotal, "101.50");
+  });
+
+  it("sums store recycle and online the same way the trend total is summed", () => {
+    const detail = (rows: Array<[string, string, string, string, string]>): DetailRow[] =>
+      rows.map(([day, store, storeAmt, online, accessories]) => ({
+        day,
+        month: day.slice(0, 7),
+        person_name: "甲",
+        store_name: store,
+        recycle_store_amount: formatMoney(storeAmt),
+        recycle_online_amount: formatMoney(online),
+        accessories_sales: formatMoney(accessories),
+        n_old_machine: null,
+        n_accessories: null,
+        updated_at: null,
+      }));
+    const november = presentDailySales(detail([
+      ["2026-11-01", "石河子万达店", "170757.00", "259395.00", "8169.41"],
+      ["2026-11-02", "石河子友谊商厦店", "68215.00", "336424.00", "8218.79"],
+    ]), null);
+    assert.equal(groupMoney(november.recycleStoreTotal), "238,972.00");
+    assert.equal(groupMoney(november.onlineTotal), "595,819.00");
+    assert.equal(groupMoney(november.accessoriesTotal), "16,388.20");
+    const novemberWanda = presentDailySales(detail([
+      ["2026-11-01", "石河子万达店", "170757.00", "259395.00", "8169.41"],
+      ["2026-11-02", "石河子友谊商厦店", "68215.00", "336424.00", "8218.79"],
+    ]), "石河子万达店");
+    assert.equal(groupMoney(novemberWanda.recycleStoreTotal), "170,757.00");
+    assert.equal(groupMoney(novemberWanda.onlineTotal), "259,395.00");
+    const novemberFriendship = presentDailySales(detail([
+      ["2026-11-01", "石河子万达店", "170757.00", "259395.00", "8169.41"],
+      ["2026-11-02", "石河子友谊商厦店", "68215.00", "336424.00", "8218.79"],
+    ]), "石河子友谊商厦店");
+    assert.equal(groupMoney(novemberFriendship.recycleStoreTotal), "68,215.00");
+    assert.equal(groupMoney(novemberFriendship.onlineTotal), "336,424.00");
+    const december = presentDailySales(detail([
+      ["2026-12-01", "石河子万达店", "61318.00", "60760.00", "3706.60"],
+      ["2026-12-02", "石河子友谊商厦店", "20068.00", "50717.00", "2445.29"],
+      ["2026-12-03", "石河子-聚成云上门组", "0.00", "21555.00", "0.00"],
+    ]), null);
+    assert.equal(groupMoney(december.recycleStoreTotal), "81,386.00");
+    assert.equal(groupMoney(december.onlineTotal), "133,032.00");
+    assert.equal(groupMoney(december.accessoriesTotal), "6,151.89");
+    assert.equal(presentDailySales([], null).daily.length, 0);
   });
 });
 
@@ -460,6 +510,78 @@ describe("daily sales http gate", () => {
   });
 });
 
+describe("daily sales last write", () => {
+  it("shows a timestamptz as Beijing minutes and does not invent a clock", () => {
+    assert.equal(formatBeijingMinute("2026-12-11T16:23:24.582311+00:00"), "2026-12-12 00:23");
+    assert.equal(formatBeijingMinute("2026-12-11 16:23:24+00"), "2026-12-12 00:23");
+    assert.equal(formatBeijingMinute("2026-12-12T00:23:00+08:00"), "2026-12-12 00:23");
+    assert.equal(formatBeijingMinute("2026-12-12 00:23:00"), null);
+    assert.equal(formatBeijingMinute(""), null);
+    assert.equal(formatBeijingMinute(null), null);
+  });
+
+  it("reads one latest updated_at and skips the query unless the caller is the owner", async () => {
+    const url = buildLatestWriteUrl("https://example.supabase.co");
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname, "/rest/v1/daily_person_store_sales");
+    assert.equal(parsed.searchParams.get("select"), "updated_at");
+    assert.equal(parsed.searchParams.get("limit"), "1");
+    assert.equal(parsed.searchParams.get("order"), "updated_at.desc.nullslast");
+    assert.equal(parsed.searchParams.get("month"), null);
+    assert.throws(() => buildLatestWriteUrl("http://example.supabase.co"), SalesReadError);
+
+    let queried = false;
+    const blocked = await readLatestDailyWrite({
+      role: "partner",
+      env: { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "secret-key" },
+      transport: async () => {
+        queried = true;
+        return { status: 200, raw: "[]", contentRange: null };
+      },
+    });
+    assert.deepEqual(blocked, { ok: false, reason: "forbidden" });
+    assert.equal(queried, false);
+
+    const empty = await readLatestDailyWrite({
+      role: "owner",
+      env: { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "secret-key" },
+      transport: async (method, requestUrl) => {
+        queried = true;
+        assert.equal(method, "GET");
+        assert.equal(requestUrl.includes("secret-key"), false);
+        assert.equal(new URL(requestUrl).searchParams.get("month"), null);
+        return { status: 200, raw: "[]", contentRange: null };
+      },
+    });
+    assert.deepEqual(empty, { ok: true, writtenAt: null });
+
+    const stamped = await readLatestDailyWrite({
+      role: "owner",
+      env: { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "secret-key" },
+      transport: async () => ({
+        status: 200,
+        raw: JSON.stringify([
+          { updated_at: null },
+          { updated_at: "2026-12-11T16:23:24.582311+00:00" },
+        ]),
+        contentRange: null,
+      }),
+    });
+    assert.deepEqual(stamped, { ok: true, writtenAt: "2026-12-12 00:23" });
+
+    const blank = await readLatestDailyWrite({
+      role: "owner",
+      env: { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "secret-key" },
+      transport: async () => ({
+        status: 200,
+        raw: JSON.stringify([{ updated_at: "2026-12-12 00:23:00" }]),
+        contentRange: null,
+      }),
+    });
+    assert.deepEqual(blank, { ok: true, writtenAt: null });
+  });
+});
+
 describe("daily sales source guard", () => {
   it("does not touch salary gates, targets, or a desktop fixture", () => {
     const lib = readFileSync(new URL("./daily-person-store-sales.ts", import.meta.url), "utf8");
@@ -486,7 +608,15 @@ describe("daily sales source guard", () => {
     assert.equal(chart.includes("use client"), false);
     assert.equal(page.includes("销售额未接通"), false);
     assert.match(page, /readDailySalesForOwner/);
+    assert.match(page, /readLatestDailyWrite/);
     assert.match(page, /accessories_sales/);
+    assert.match(page, /onlineTotal/);
+    assert.match(page, /数据更新：按日数据最后写入/);
+    assert.match(page, /全部门店/);
+    assert.match(page, /ov-filter-label">月份/);
+    assert.match(page, /ov-filter-label">门店/);
+    assert.equal(page.includes("totals.online"), false);
+    assert.equal(page.includes("最近成功抓取"), false);
     assert.equal(page.includes("0.3"), false);
   });
 });

@@ -78,6 +78,7 @@ export interface DailySalesView {
   personRecycle: RankRow[];
   personAccessories: RankRow[];
   recycleStoreTotal: string;
+  onlineTotal: string;
   accessoriesTotal: string;
 }
 
@@ -199,6 +200,38 @@ export function groupMoney(text: string): string {
   const [whole, frac = "00"] = plain.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${negative ? "-" : ""}${grouped}.${frac}`;
+}
+
+/** 把 timestamptz 显示成北京时间的分钟。没有时区或解析不了时返回 null，不补一个钟点。 */
+export function formatBeijingMinute(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const date = timestampToDate(value);
+  if (!date) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  const hour = pick("hour") === "24" ? "00" : pick("hour");
+  const formatted = `${pick("year")}-${pick("month")}-${pick("day")} ${hour}:${pick("minute")}`;
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(formatted) ? formatted : null;
+}
+
+function timestampToDate(value: string): Date | null {
+  let iso = value.trim();
+  if (iso === "") return null;
+  if (!iso.includes("T")) iso = iso.replace(" ", "T");
+  iso = iso.replace(/(\.\d{3})\d+/, "$1");
+  iso = iso.replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+  iso = iso.replace(/([+-]\d{2})$/, "$1:00");
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/.test(iso)) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function formatCents(cents: bigint): string {
@@ -399,6 +432,7 @@ export function presentDailySales(detail: DetailRow[], storeName: string | null)
     personRecycle: rankPeopleByRecycle(rows),
     personAccessories: rankPeopleByAccessories(rows),
     recycleStoreTotal: sumField(daily, "recycle_store_amount"),
+    onlineTotal: sumField(daily, "recycle_online_amount"),
     accessoriesTotal: sumField(daily, "accessories_sales"),
   };
 }
@@ -434,6 +468,25 @@ export function buildReadUrl(baseUrl: string, spec: ReadSpec, limit: number, off
   const url = `${httpsOrigin(baseUrl)}${REST_PATH}?${params.toString()}`;
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" || parsed.pathname !== REST_PATH) {
+    throw new SalesReadError("failed", `只允许访问表 ${TABLE}`);
+  }
+  return url;
+}
+
+/** 只读一行最新 updated_at。不按月份过滤，也不写表。 */
+export function buildLatestWriteUrl(baseUrl: string): string {
+  const params = new URLSearchParams();
+  params.set("select", "updated_at");
+  params.set("order", "updated_at.desc.nullslast");
+  params.set("limit", "1");
+  const url = `${httpsOrigin(baseUrl)}${REST_PATH}?${params.toString()}`;
+  const parsed = new URL(url);
+  if (
+    parsed.protocol !== "https:"
+    || parsed.pathname !== REST_PATH
+    || parsed.searchParams.get("select") !== "updated_at"
+    || parsed.searchParams.get("limit") !== "1"
+  ) {
     throw new SalesReadError("failed", `只允许访问表 ${TABLE}`);
   }
   return url;
@@ -624,6 +677,49 @@ export async function readDailySalesForOwner(input: {
       pageSize: input.pageSize,
     });
     return { ok: true, detail };
+  } catch (error) {
+    if (error instanceof SalesReadError) return { ok: false, reason: "unavailable" };
+    console.error("daily_person_store_sales read failed");
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/**
+ * 全表最后写入时间，已换成北京时间的分钟。
+ * role 不是 owner 时不读。没有行、没有 updated_at、或时间无法解析时 writtenAt 为 null。
+ */
+export async function readLatestDailyWrite(input: {
+  role: string | null;
+  env?: Record<string, string | undefined>;
+  transport?: SalesTransport;
+}): Promise<{ ok: true; writtenAt: string | null } | { ok: false; reason: "forbidden" | "unavailable" }> {
+  if (input.role !== "owner") return { ok: false, reason: "forbidden" };
+  try {
+    const env = input.env ?? process.env;
+    const { origin, key } = readCredentials(env);
+    const transport = input.transport ?? defaultTransport;
+    const exchanged = await transport("GET", buildLatestWriteUrl(origin), {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Accept: "application/json",
+    }, null);
+    const rows = decodeRows(exchanged.status, exchanged.raw);
+    let bestMs = Number.NEGATIVE_INFINITY;
+    let best: string | null = null;
+    for (const row of rows) {
+      if (!row || typeof row !== "object") continue;
+      const stamp = (row as Record<string, unknown>).updated_at;
+      if (typeof stamp !== "string") continue;
+      const date = timestampToDate(stamp);
+      const text = formatBeijingMinute(stamp);
+      if (!date || !text) continue;
+      const ms = date.getTime();
+      if (ms > bestMs) {
+        bestMs = ms;
+        best = text;
+      }
+    }
+    return { ok: true, writtenAt: best };
   } catch (error) {
     if (error instanceof SalesReadError) return { ok: false, reason: "unavailable" };
     console.error("daily_person_store_sales read failed");

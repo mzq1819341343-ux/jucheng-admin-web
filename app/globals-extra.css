@@ -1070,8 +1070,27 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .overview-page .ov-toolbar {
   display: flex;
   align-items: center;
-  gap: calc(var(--ov-gap) * 0.5);
+  gap: calc(var(--ov-gap) * 0.75);
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.overview-page .ov-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--ov-gap) * 0.35);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.2rem 0.35rem 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--ov-radius);
+  background: var(--bg-2);
+}
+.overview-page .ov-filter-label {
+  color: var(--label);
+  font-size: var(--ov-note);
+  font-weight: 600;
 }
 .overview-page .ov-query { color: var(--muted); font-size: var(--ov-note); }
 .overview-page .ov-month-btn {
