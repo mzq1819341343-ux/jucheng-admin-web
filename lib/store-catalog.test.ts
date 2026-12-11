@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DOOR_GROUP_NAME, listOperatingStores } from "./store-catalog.ts";
+import { DOOR_GROUP_NAME, listOperatingStores, sumOperatingStoreProfit } from "./store-catalog.ts";
 
 const ROSTER = [
   { id: "wanda", name: "石河子万达店" },
@@ -42,5 +42,26 @@ describe("operating stores", () => {
       includeIdleRoster: true,
     });
     assert.deepEqual(listed.map((store) => store.id), ["wanda", "friendship", "north"]);
+  });
+
+  it("sums every operating store so a new store is not treated as door profit", () => {
+    const rows = [
+      { scope: "wanda", month: "2026-09", profit: 27111.21 },
+      { scope: "friendship", month: "2026-09", profit: 15684.39 },
+      { scope: "north", month: "2026-09", profit: 1000 },
+      { scope: "combined", month: "2026-09", profit: 50000 },
+      { scope: DOOR_GROUP_NAME, month: "2026-09", profit: 800 },
+      { scope: "wanda", month: "2026-08", profit: 9 },
+    ];
+    const stores = listOperatingStores({
+      metricScopes: ["wanda", "friendship", "north", "combined", DOOR_GROUP_NAME],
+      pinFirst: ["wanda", "friendship"],
+    });
+    const storeProfit = sumOperatingStoreProfit(rows, "2026-09", stores.map((store) => store.id));
+    assert.equal(Math.round(storeProfit * 100) / 100, Math.round((27111.21 + 15684.39 + 1000) * 100) / 100);
+    const combined = 50000;
+    const door = Math.round((combined - storeProfit) * 100) / 100;
+    const oldDoor = Math.round((combined - (27111.21 + 15684.39)) * 100) / 100;
+    assert.equal(door, Math.round((oldDoor - 1000) * 100) / 100);
   });
 });

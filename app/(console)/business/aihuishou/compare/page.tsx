@@ -7,6 +7,9 @@ import {
   compareYears,
   dailyMonthHasSales,
   formatCompareSales,
+  formatCompletePhrase,
+  formatDailyMonthPhrase,
+  formatMonthSpan,
   monthsNeedingDailyRead,
   monthsOfYear,
   selectCompareMonth,
@@ -15,16 +18,18 @@ import {
   type CompareCell,
 } from "@/lib/compare-months";
 import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
+import { readDailyYearsForOwner } from "@/lib/daily-person-store-sales";
 import { STORE_LABEL } from "@/lib/stores";
 import { listOperatingStores, type NamedStore } from "@/lib/store-catalog";
 import { money2, pct } from "@/lib/format";
+import { shanghaiYearMonth } from "@/lib/salary-realtime";
 
 export const dynamic = "force-dynamic";
 
 /**
  * 多店对比：先选年，再选该年的月份。有数据的店并排。
- * 2026-01 至 2026-09 仍走月度分润。没有月度分润的月份，老板按经营概览同一套按日门店回收合计。
- * 上门组不是门店。净利暂定与利润率仍只在月度口径完整的月份出数（当前仅 2026-09）。
+ * 有月度分润的月份走到店分润。没有月度分润的月份，老板按经营概览同一套按日门店回收合计。
+ * 上门组不是门店。净利暂定与利润率只在月度口径完整的月份出数。
  */
 
 const FALLBACK_ROSTER: NamedStore[] = [
@@ -52,48 +57,50 @@ function StoreCard({
     <section className="card compare-card" aria-label={`${store.name} ${cell?.month ?? ""} 对比`}>
       <div className="compare-store">{store.name}</div>
       <div className="compare-main">
-        <span>{label}</span>
+        <span className="compare-main-label">{label}</span>
         <strong className={sales.numeric ? undefined : "compare-note-value"}>
           {sales.text}
-          {sales.numeric ? <span className="compare-unit"> 元</span> : null}
+          {sales.numeric ? <span className="compare-unit">元</span> : null}
         </strong>
       </div>
       {sensitive ? (
         <div className="net-panel-breakdown">
-          <div className="net-line">
-            <span>门店成本</span>
-            <strong>{cell?.storeCosts == null ? "—" : `${money2(cell.storeCosts)} 元`}</strong>
-          </div>
-          <div className="net-line">
-            <span>扣成本后净利暂定</span>
-            <strong className={net !== null && net < 0 ? "negative-text" : undefined}>
-              {net === null ? "—" : `${money2(net)} 元`}
-            </strong>
-          </div>
-          <div className="net-line">
-            <span>利润率（分润）</span>
-            <strong>{cell?.profitMargin == null ? "—" : pct(cell.profitMargin)}</strong>
-          </div>
-          <div className="net-line">
-            <span>利润率（营收）</span>
-            <strong>—</strong>
-          </div>
+          <DetailLine label="门店成本" text={cell?.storeCosts == null ? "—" : `${money2(cell.storeCosts)} 元`} />
+          <DetailLine
+            label="扣成本后净利暂定"
+            text={net === null ? "—" : `${money2(net)} 元`}
+            negative={net !== null && net < 0}
+          />
+          <DetailLine label="利润率（分润）" text={cell?.profitMargin == null ? "—" : pct(cell.profitMargin)} />
+          <DetailLine label="利润率（营收）" text="—" />
         </div>
       ) : (
         <div className="net-panel-breakdown">
-          <div className="net-line">
-            <span>营收</span>
-            <strong>—</strong>
-          </div>
+          <DetailLine label="营收" text="—" />
         </div>
       )}
     </section>
   );
 }
 
+function DetailLine({ label, text, negative }: { label: string; text: string; negative?: boolean }) {
+  const faint = text === "—" || text === "暂无";
+  return (
+    <div className={`net-line${faint ? " is-faint" : ""}`}>
+      <span>{label}</span>
+      <strong className={negative ? "negative-text" : undefined}>{text}</strong>
+    </div>
+  );
+}
+
+function CellText({ text }: { text: string }) {
+  const faint = text === "—" || text === "暂无";
+  return <span className={faint ? "compare-faint" : undefined}>{text}</span>;
+}
+
 function SalesCell({ cell, unavailable }: { cell: CompareCell | undefined; unavailable: string }) {
-  if (!cell) return "—";
-  return formatCompareSales(cell.sales, "table", unavailable).text;
+  if (!cell) return <CellText text="—" />;
+  return <CellText text={formatCompareSales(cell.sales, "table", unavailable).text} />;
 }
 
 export default async function ComparePage({
@@ -111,7 +118,14 @@ export default async function ComparePage({
   ]);
 
   const metricMonths = [...new Set(storeMetrics.rows.map((row) => row.month))].sort();
-  const gaps = monthsNeedingDailyRead(metricMonths);
+  const calendarYear = shanghaiYearMonth().slice(0, 4);
+  const costMonths = costs.map((cost) => cost.month);
+  const dailyYearRead = realOwner ? await readDailyYearsForOwner({ role: user.role }) : null;
+  const dailyYears = dailyYearRead && dailyYearRead.ok ? dailyYearRead.years : [];
+  const gaps = monthsNeedingDailyRead(
+    metricMonths,
+    compareYears({ metricMonths, dailyMonths: dailyYears, costMonths, calendarYear }),
+  );
   const daily = await loadGapDaily({ role: realOwner ? user.role : null, months: gaps });
   const roster = dbStores.length > 0 ? dbStores : FALLBACK_ROSTER;
   const stores = listOperatingStores({
@@ -127,11 +141,28 @@ export default async function ComparePage({
   const selected = selectCompareMonth({
     metricMonths,
     dailySalesMonths,
+    costMonths,
+    calendarYear,
     monthParam: params.month ?? null,
     yearParam: params.year ?? null,
   });
   const unavailable = compareUnavailableText(user);
-  const years = compareYears(metricMonths);
+  const years = compareYears({
+    metricMonths,
+    dailyMonths: [...dailyYears, ...dailySalesMonths],
+    costMonths,
+    calendarYear,
+  });
+  const completeMonths = [
+    ...new Set(
+      storeMetrics.rows
+        .filter((row) => typeof row.net_profit_provisional === "number")
+        .map((row) => row.month),
+    ),
+  ].sort();
+  const metricSpan = formatMonthSpan(metricMonths);
+  const dailyPhrase = formatDailyMonthPhrase(dailySalesMonths);
+  const completePhrase = formatCompletePhrase(completeMonths);
   const yearMonths = selected ? monthsOfYear(selected.year) : [];
   const boards = selected
     ? stores.map((store) => ({
@@ -158,7 +189,10 @@ export default async function ComparePage({
       <main className="container compare-page">
         <h1 className="page-title">多店对比</h1>
         <p className="page-desc">
-          有数据的门店并排。1–9 月是到店分润，其后是门店回收；没有数显示「暂无」，不把 0 当成业绩。营收利润率待接入。
+          有数据的门店并排。
+          {metricSpan === "暂无" ? "还没有月度分润。" : `${metricSpan} 是到店分润。`}
+          {dailyPhrase ? `${dailyPhrase}是门店回收按日合计，不含上门组。` : "没有月度分润的月份按门店回收合计，不含上门组。"}
+          没有数显示「暂无」，不把 0 当成业绩。营收利润率待接入。
         </p>
 
         {selected ? (
@@ -215,12 +249,12 @@ export default async function ComparePage({
             </div>
             {sensitive && selectedCells.every(({ cell }) => cell?.netAfterCosts == null) ? (
               <p className="page-desc" style={{ marginTop: 12 }}>
-                本月净利和利润率显示「—」，不估算。目前只有 2026-09 完整。
+                本月净利和利润率显示「—」，不估算。{completePhrase}。
               </p>
             ) : null}
 
             <h2 className="section-title">逐月对比（到店口径）</h2>
-            <div className="card table-wrap">
+            <div className="card table-wrap compare-scroll">
               <table className="report">
                 <thead>
                   <tr>
@@ -265,8 +299,9 @@ export default async function ComparePage({
               </table>
             </div>
             <p className="page-desc" style={{ marginTop: 12 }}>
-              {sensitive ? "净利只在 2026-09 出数。" : ""}
-              11、12 月是门店回收按日合计，不含上门组；没有数显示「暂无」，合计不记成 0。报销不摊入单店。友谊店 2026-02 开业。
+              {sensitive ? `${completePhrase}。` : ""}
+              {dailyPhrase ? `${dailyPhrase}是门店回收按日合计，不含上门组；` : "没有月度分润的月份是门店回收按日合计，不含上门组；"}
+              没有数显示「暂无」，合计不记成 0。报销不摊入单店。
             </p>
           </>
         ) : null}
@@ -309,13 +344,13 @@ function StoreCells({
       </td>
       {sensitive ? (
         <>
-          <td>{cell?.storeCosts == null ? "—" : money2(cell.storeCosts)}</td>
-          <td>{cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)}</td>
-          <td>{cell?.profitMargin == null ? "—" : pct(cell.profitMargin)}</td>
-          <td>—</td>
+          <td><CellText text={cell?.storeCosts == null ? "—" : money2(cell.storeCosts)} /></td>
+          <td><CellText text={cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)} /></td>
+          <td><CellText text={cell?.profitMargin == null ? "—" : pct(cell.profitMargin)} /></td>
+          <td><CellText text="—" /></td>
         </>
       ) : (
-        <td>—</td>
+        <td><CellText text="—" /></td>
       )}
     </>
   );
@@ -332,16 +367,16 @@ function TotalCells({
 }) {
   return (
     <>
-      <td>{salesTotal == null ? "—" : money2(salesTotal)}</td>
+      <td><CellText text={salesTotal == null ? "—" : money2(salesTotal)} /></td>
       {sensitive ? (
         <>
           <td>{money2(costTotal)}</td>
-          <td>—</td>
-          <td>—</td>
-          <td>—</td>
+          <td><CellText text="—" /></td>
+          <td><CellText text="—" /></td>
+          <td><CellText text="—" /></td>
         </>
       ) : (
-        <td>—</td>
+        <td><CellText text="—" /></td>
       )}
     </>
   );

@@ -8,9 +8,13 @@ import {
   getSalaryDetailImport,
   getMetrics,
   getMyBusinesses,
+  realMode,
   salaryDetailByMonth,
 } from "@/lib/data";
 import FetchRefreshMarkerLine from "@/components/FetchRefreshMarker";
+import { formatMonthSpan } from "@/lib/compare-months";
+import { readLatestDailyDay, readLatestDailyWrite } from "@/lib/daily-person-store-sales";
+import { readRecentFetchRuns } from "@/lib/fetch-run-status";
 import { money2 } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +25,8 @@ const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
   need_user_login: { text: "待登录", cls: "tag tag-pending" },
   failed: { text: "失败", cls: "tag" },
   skipped: { text: "跳过", cls: "tag" },
+  queued: { text: "排队", cls: "tag tag-pending" },
+  running: { text: "进行中", cls: "tag tag-pending" },
 };
 
 export default async function StatusPage() {
@@ -42,6 +48,48 @@ export default async function StatusPage() {
   // 演示模式与 fromDb 为真时仍按 logs 原样渲染，不误伤。
   const fetchLogsEmpty = !fromDb && !user.demo;
   const refreshMarker = await getFetchRefreshMarker(user, { logs, fromDb });
+  const canReadRuns = user.role === "owner" || user.role === "partner";
+  const ownerLive = user.role === "owner" && realMode(user);
+  const [metricsRes, dailyDay, dailyWrite, fetchRuns] = await Promise.all([
+    getMetrics("combined", user.role),
+    ownerLive ? readLatestDailyDay({ role: user.role }) : Promise.resolve(null),
+    ownerLive ? readLatestDailyWrite({ role: user.role }) : Promise.resolve(null),
+    canReadRuns
+      ? readRecentFetchRuns({
+          role: realMode(user) ? user.role : null,
+          logsNeedLogin: refreshMarker.needLogin,
+        })
+      : Promise.resolve(null),
+  ]);
+  const liveMetrics = metricsRes.fromDb || user.demo;
+  const metricMonths = liveMetrics ? metricsRes.rows.map((row) => row.month) : [];
+  const latestMetric = metricMonths.length > 0 ? metricMonths[metricMonths.length - 1] : null;
+  const wageMonths = liveMetrics
+    ? metricsRes.rows.filter((row) => row.wage_cost != null).map((row) => row.month)
+    : [];
+  const latestWage = wageMonths.length > 0 ? wageMonths[wageMonths.length - 1] : null;
+  const metricSpan = formatMonthSpan(metricMonths);
+  const dailyDayText = !ownerLive
+    ? user.demo
+      ? "演示模式不读按日表"
+      : user.role === "owner"
+        ? "暂时读不到"
+        : "仅老板可看"
+    : !dailyDay || !dailyDay.ok
+      ? "暂时读不到"
+      : dailyDay.day ?? "暂无按日记录";
+  const dailyWriteText = ownerLive && dailyWrite && dailyWrite.ok ? dailyWrite.writtenAt : null;
+  const fetchView = fetchRuns && fetchRuns.ok ? fetchRuns.view : null;
+  const needsReauth = refreshMarker.needLogin || fetchView?.needsReauth === true;
+  const fetchStatusText = user.demo
+    ? "演示数据，未连接抓取任务表"
+    : !canReadRuns
+      ? "当前角色不查看抓取任务"
+      : !fetchRuns || !fetchRuns.ok
+        ? "抓取任务表暂时读不到"
+        : fetchView && fetchView.count > 0
+          ? `最近任务 ${fetchView.latestMonth ?? "—"} · ${STATUS_LABEL[fetchView.latestStatus ?? ""]?.text ?? fetchView.latestStatus ?? "—"} · ${fetchView.latestAt ?? "时间未返回"}`
+          : "还没有抓取任务";
   const fmtTime = (v: string | null) => (v ? v.replace("T", " ").slice(0, 16) : null);
   const configUpdated =
     [fmtTime(freshness.salaryRules), fmtTime(freshness.storeCosts)]
@@ -98,53 +146,47 @@ export default async function StatusPage() {
           <span className="eyebrow-cn">数据刷新状态</span>
         </div>
         <h1 className="page-title">数据刷新状态</h1>
-        <p className="page-desc">各数据源最近更新时间与刷新方式（全部在免费额度内运行）。</p>
+        <p className="page-desc">各数据源最近更新时间按表内实际日期显示。</p>
 
-        {/* 指令58 A3：登录恢复操作说明只对老板 / 合伙人渲染，店员不展示老板操作指引行。 */}
-        {sensitive ? (
+        {sensitive && needsReauth ? (
           <div className="notice">
-            爱回收后台登录状态：<strong>未登录（会话已过期）</strong>。自动抓取处于待启用状态——
-            请老板点：在 Muse 浏览器里本人登录一次爱回收后台（或更新保存的密码），登录恢复并成功续抓一次 10 月数据后，再按 <span className="en">auto_fetch</span> 待启用配置开启定时抓取。不要把密码发到聊天里。
+            抓取登录需要重新认证。请老板本人登录爱回收后台后再抓取，不要把密码发到聊天里。
+            {fetchView?.detail ? ` 最近失败说明：${fetchView.detail}` : ""}
           </div>
         ) : null}
 
-        <h2 className="section-title">10 月对账（待抓取）</h2>
-        <div className="card">
-          <div className="table-wrap">
-            <table className="report">
-              <tbody>
-                <tr>
-                  <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>应抓区间</td>
-                  <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                    订单按回收完成时间 2026-10-01 00:00:00 ~ 2026-10-25 23:59:59（万达 4594 / 友谊 5511 两店原生导出）；
-                    加盟商对账单账单时间 2026-10（两店）。
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>基线（不变）</td>
-                  <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                    2026-01~09 已锁定台账：3,958 单 / 分润 416,661.32 元（跨月去重口径）；10 月只追加新行，不改基线。
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>当前状态</td>
-                  <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                    <span className="tag tag-pending">待登录 need_user_login</span>{" "}
-                    拍机堂会话未在 Muse 浏览器恢复，抓数管道已备未启用，未建定时任务；本卡只展示状态，不写假进度。
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="page-desc" style={{ margin: "14px 0 8px" }}>一键启用步骤（登录恢复后按序执行）：</p>
-          <ol className="steps">
-            <li>老板在 Muse 浏览器面板本人登录一次拍机堂（密码只在登录页输入，不经聊天）。</li>
-            <li>
-              按仓库 <span className="en">docs/fetch-pipeline/10月抓取运行单.md</span> 首抓 10 月订单与对账单，落盘并更新 asof=2026-10-25 后重跑驾驶舱。
-            </li>
-            <li>对账校验：10 月单量 / 分润与后台一致；台账只新增 10 月行；7 单跨月重复只记待财务核对、不重复计入。</li>
-            <li>首抓对账通过后，再启用两条定时任务：每日 09:30 增量、每月 3 日 10:00 抓上月整月（Asia/Shanghai）。</li>
-          </ol>
+        <h2 className="section-title">数据覆盖</h2>
+        <div className="card table-wrap">
+          <table className="report">
+            <tbody>
+              <tr>
+                <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>月度汇总</td>
+                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
+                  {latestMetric ? (
+                    <>
+                      <span className="tag tag-ok">最新 {latestMetric}</span> 覆盖 {metricSpan}
+                      {user.demo ? "（演示数据）" : ""}
+                    </>
+                  ) : (
+                    <span className="tag tag-pending">数据库暂无月度汇总</span>
+                  )}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>按日实绩</td>
+                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
+                  最新日期 {dailyDayText}
+                  {dailyWriteText ? ` · 最后写入 ${dailyWriteText}` : ""}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>抓取任务</td>
+                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
+                  {needsReauth ? <span className="tag tag-pending">待重新登录</span> : null} {fetchStatusText}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         <h2 className="section-title">数据源</h2>
@@ -161,29 +203,45 @@ export default async function StatusPage() {
             </thead>
             <tbody>
               <tr>
-                <td>爱回收经营汇总（驾驶舱 <span className="en">v3.3</span>）</td>
+                <td>爱回收经营汇总</td>
                 <td>
-                  <span className="tag tag-ok">已更新至 2026-09</span>
+                  {latestMetric ? (
+                    <span className="tag tag-ok">已更新至 {latestMetric}</span>
+                  ) : (
+                    <span className="tag tag-pending">暂无</span>
+                  )}
                 </td>
-                <td>手动导入</td>
+                <td>{metricsRes.fromDb ? "数据库" : user.demo ? "演示数据" : "未读到库"}</td>
                 <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  当前为 v3.3 汇总（2026-01~09，3,958 单 / 416,661.32 元）；10 月数据待登录恢复后抓取导入。
+                  {latestMetric ? `当前覆盖 ${metricSpan}。` : "monthly_metrics 暂无可用月份。"}
                 </td>
               </tr>
               <tr>
                 <td>爱回收自动抓取</td>
                 <td>
-                  <span className="tag tag-pending">待启用</span>
+                  {needsReauth ? (
+                    <span className="tag tag-pending">待重新登录</span>
+                  ) : fetchView && fetchView.latestStatus ? (
+                    <span className={STATUS_LABEL[fetchView.latestStatus]?.cls ?? "tag"}>
+                      {STATUS_LABEL[fetchView.latestStatus]?.text ?? fetchView.latestStatus}
+                    </span>
+                  ) : (
+                    <span className="tag tag-pending">{refreshMarker.hasLogs ? "见日志" : "暂无记录"}</span>
+                  )}
                 </td>
-                <td>定时抓取（待启用）</td>
+                <td>salary_fetch_runs / fetch_logs</td>
                 <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  已定策略：增量抓取 + 每月 3 日抓上月整月（<span className="en">Asia/Shanghai</span>）；会话过期只停下记录，不重试登录、不绕过验证。
+                  {fetchStatusText}。会话失效时停下并标明待重新登录，不重试登录、不绕过验证。
                 </td>
               </tr>
               <tr>
                 <td>工资人效汇总</td>
                 <td>
-                  <span className="tag tag-ok">已更新至 2026-09</span>
+                  {latestWage ? (
+                    <span className="tag tag-ok">已更新至 {latestWage}</span>
+                  ) : (
+                    <span className="tag tag-pending">暂无工资汇总</span>
+                  )}
                 </td>
                 <td>手动导入（仅汇总）</td>
                 <td style={{ textAlign: "left", whiteSpace: "normal" }}>

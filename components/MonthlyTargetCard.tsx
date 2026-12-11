@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Role, SiteTarget, SiteTargetMetric } from "@/lib/data";
 import { TARGET_METRIC_LABEL } from "@/lib/targets";
 import { money2, int } from "@/lib/format";
+import { shanghaiYearMonth } from "@/lib/salary-realtime";
 import { createBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase/config";
 import { runOptimistic } from "@/lib/optimistic";
 
@@ -46,14 +47,16 @@ export default function MonthlyTargetCard({
   // 指令71 A5：月份选项 = 数据月 ∪ 已设目标月 ∪ 本月/下月——无数据的新月份（如
   // 刚进入的本月）也能先设目标，实际到位前显示「待核算」；此前只有数据月可选，
   // 老板在总览设不了当月目标。
-  const nowD = new Date();
-  const ymOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const nowYm = shanghaiYearMonth();
+  const [nowYear, nowMonth] = nowYm.split("-").map(Number);
+  const nextYmDate = new Date(Date.UTC(nowYear, nowMonth - 1 + 1, 1));
+  const nextYm = `${nextYmDate.getUTCFullYear()}-${String(nextYmDate.getUTCMonth() + 1).padStart(2, "0")}`;
   const monthOptions = Array.from(
     new Set([
       ...actuals.map((a) => a.month),
       ...targets.map((t) => t.month),
-      ymOf(nowD),
-      ymOf(new Date(nowD.getFullYear(), nowD.getMonth() + 1, 1)),
+      nowYm,
+      nextYm,
     ])
   ).sort();
   // 指令71 A5：切月/切指标或打开表单时，已有目标预填现值——「调整」是改现值，不用重打。

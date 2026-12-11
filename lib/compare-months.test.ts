@@ -10,6 +10,9 @@ import {
   compareYears,
   dailyMonthHasSales,
   formatCompareSales,
+  formatCompletePhrase,
+  formatDailyMonthPhrase,
+  formatMonthSpan,
   monthsNeedingDailyRead,
   monthsOfYear,
   selectCompareMonth,
@@ -143,6 +146,61 @@ describe("compare year and month", () => {
     );
     assert.equal(dailyMonthHasSales({ status: "ok", detail: [row("2026-12-01", DOOR, "10.00")] }, names), false);
     assert.equal(dailyMonthHasSales({ status: "ok", detail: [row("2026-12-01", WANDA, "0.00")] }, names), false);
+  });
+
+  it("grows years from daily rows, store costs, and the Shanghai calendar year", () => {
+    assert.deepEqual(
+      compareYears({ metricMonths: [], dailyMonths: ["2028-02"], costMonths: ["2027-11"], calendarYear: "2026" }),
+      ["2026", "2027", "2028"],
+    );
+    assert.deepEqual(compareYears({ metricMonths: [], calendarYear: "2029" }), ["2029"]);
+    assert.deepEqual(compareYears(["2028"], "2026"), ["2026", "2028"]);
+    assert.deepEqual(
+      monthsNeedingDailyRead([], ["2027"]),
+      monthsOfYear("2027"),
+    );
+    assert.deepEqual(
+      selectCompareMonth({
+        metricMonths,
+        dailySalesMonths: [],
+        calendarYear: "2028",
+        monthParam: "2028-04",
+        yearParam: null,
+      }),
+      { year: "2028", month: "2028-04" },
+    );
+    assert.deepEqual(
+      selectCompareMonth({
+        metricMonths: [],
+        dailySalesMonths: ["2027-03"],
+        costMonths: [],
+        calendarYear: "2026",
+        monthParam: null,
+        yearParam: null,
+      }),
+      { year: "2027", month: "2027-03" },
+    );
+    assert.deepEqual(
+      selectCompareMonth({
+        metricMonths: [],
+        dailySalesMonths: [],
+        costMonths: ["2028-02"],
+        calendarYear: "2026",
+        monthParam: "2028-02",
+        yearParam: null,
+      }),
+      { year: "2028", month: "2028-02" },
+    );
+  });
+
+  it("writes month copy from the months that actually exist", () => {
+    assert.equal(formatMonthSpan(["2026-01", "2026-02", "2026-03", "2026-09"]), "2026-01~03、2026-09");
+    assert.equal(formatMonthSpan(["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"]), "2026-01~09");
+    assert.equal(formatDailyMonthPhrase(["2026-11", "2026-12"]), "11、12 月");
+    assert.equal(formatDailyMonthPhrase(["2026-12", "2027-01"]), "2026-12、2027-01");
+    assert.equal(formatCompletePhrase(["2026-09"]), "目前只有 2026-09 完整");
+    assert.equal(formatCompletePhrase([]), "暂无完整口径月份");
+    assert.equal(formatCompletePhrase(["2026-09", "2027-01"]), "完整口径月份：2026-09、2027-01");
   });
 });
 

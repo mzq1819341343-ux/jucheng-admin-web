@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
-import { getCurrentUser, getMetrics, canSeeSensitive, getStoreCosts, getExpenseOperatingInput } from "@/lib/data";
+import { getCurrentUser, getMetrics, getStoreMetrics, getStores, canSeeSensitive, getStoreCosts, getExpenseOperatingInput } from "@/lib/data";
 import { buildOperatingMetrics } from "@/lib/operating";
 import { money2 } from "@/lib/format";
+import { STORE_LABEL } from "@/lib/stores";
+import { listOperatingStores, sumOperatingStoreProfit } from "@/lib/store-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -17,19 +19,27 @@ export default async function NetBreakdownPage() {
     redirect("/?denied=breakdown");
   }
   // 指令133 A2 瀑布：五路独立取数由串行 5 层改 Promise.all 一层，口径不变。
-  const [combined, wanda, friendship, costs, expenseInput] = await Promise.all([
+  const [combined, storeMetrics, costs, expenseInput, dbStores] = await Promise.all([
     getMetrics("combined", user.role),
-    getMetrics("wanda", user.role),
-    getMetrics("friendship", user.role),
+    getStoreMetrics(user.role),
     getStoreCosts(user),
     getExpenseOperatingInput(user),
+    getStores(user),
   ]);
   const operating = buildOperatingMetrics({ metrics: combined.rows, storeCosts: costs, expenses: expenseInput });
   const op = operating.latestComplete;
+  const stores = listOperatingStores({
+    roster: dbStores.length > 0 ? dbStores : [
+      { id: "wanda", name: STORE_LABEL.wanda },
+      { id: "friendship", name: STORE_LABEL.friendship },
+    ],
+    metricScopes: storeMetrics.rows.map((row) => row.scope),
+    costScopes: costs.map((cost) => cost.scope),
+    pinFirst: ["wanda", "friendship"],
+  });
 
   const storeRow = (month: string) =>
-    (wanda.rows.find((r) => r.month === month)?.profit ?? 0) +
-    (friendship.rows.find((r) => r.month === month)?.profit ?? 0);
+    sumOperatingStoreProfit(storeMetrics.rows, month, stores.map((store) => store.id));
 
   type Step = { label: string; note?: string; delta: number | null; cumulative: number; kind: "start" | "delta" | "total" | "final"; pending?: boolean };
   let steps: Step[] = [];
@@ -42,8 +52,8 @@ export default async function NetBreakdownPage() {
     steps = [
       // 指令52-4：营收段占位（灰段）——营收接入后瀑布自营收起算，当前自当月分润起算，不编营收数。
       { label: "营收（待接入）", note: "营收数据接入后自营收起算；当前自当月分润起算", delta: null, cumulative: op.profit, kind: "start", pending: true },
-      { label: `当月分润（两店到店 + 上门）`, delta: null, cumulative: op.profit, kind: "start" },
-      { label: "减：上门分润", note: "上门只看两店合计，不计入到店净利口径", delta: -doorProfit, cumulative: storeProfit, kind: "delta" },
+      { label: "当月分润（到店 + 上门）", delta: null, cumulative: op.profit, kind: "start" },
+      { label: "减：上门分润", note: "上门不计入到店净利；到店合计含全部门店", delta: -doorProfit, cumulative: storeProfit, kind: "delta" },
       { label: "减：工资实发", note: "当月工资汇总，按口径计入净利", delta: -wage, cumulative: afterWage, kind: "delta" },
       { label: "减：已知扣款与其余口径差额", note: "对账已知扣款等，现有字段无法再拆，差额单列", delta: -residual, cumulative: op.baseNetProfit, kind: "delta" },
       { label: "净利暂定（扣门店成本前）", delta: null, cumulative: op.baseNetProfit, kind: "total" },

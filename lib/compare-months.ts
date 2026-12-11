@@ -1,14 +1,21 @@
 /**
- * 两店对比的年份 / 月份与销售口径。
+ * 多店对比的年份 / 月份与销售口径。
  *
  * 已有 monthly_metrics 的月份原样走 buildStoreComparison（到店分润、门店成本、
  * 净利暂定）。没有月度分润的月份不估算净利：销售只取经营概览同一套
  * presentDailySales 的门店回收（recycle_store_amount，按店名过滤，不含网单）。
  * 按日合计为 0 或没有这家店的行时，销售是「暂无」，不把 0 当成业绩。
+ *
+ * 可选年份是月度指标、按日实绩、门店成本里出现过的年，再并上上海时区的当前年。
+ * 新的一年不必先有 monthly_metrics 才会出现。
  */
 
+import { compareYears, monthsOfYear, type CompareYearSources } from "./calendar-years";
 import { groupMoney, presentDailySales, type DetailRow } from "./daily-person-store-sales";
 import { money, money2 } from "./format";
+
+export { compareYears, monthsOfYear };
+export type { CompareYearSources };
 import {
   buildStoreComparison,
   type OperatingMetricInput,
@@ -38,23 +45,14 @@ export interface CompareCell {
   profitMargin: number | null;
 }
 
-export function compareYears(metricMonths: string[]): string[] {
-  const years = new Set<string>();
-  for (const month of metricMonths) {
-    if (!MONTH_RE.test(month)) continue;
-    years.add(month.slice(0, 4));
-  }
-  return [...years].sort();
-}
-
-export function monthsOfYear(year: string): string[] {
-  return Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`);
-}
-
-/** 该年 12 个月里，还没有任何店月度行的月份。这些月才读按日门店回收。 */
-export function monthsNeedingDailyRead(metricMonths: string[]): string[] {
+/**
+ * 这些年里还没有任何店月度行的月份。这些月才读按日门店回收。
+ * 不传 years 时，年只从月度指标来（既有口径）。
+ */
+export function monthsNeedingDailyRead(metricMonths: string[], years?: readonly string[]): string[] {
   const have = new Set(metricMonths.filter((month) => MONTH_RE.test(month)));
-  return compareYears(metricMonths).flatMap((year) => monthsOfYear(year).filter((month) => !have.has(month)));
+  const list = years ?? compareYears(metricMonths);
+  return list.flatMap((year) => (/^\d{4}$/.test(year) ? monthsOfYear(year).filter((month) => !have.has(month)) : []));
 }
 
 export function dailyMonthHasSales(read: DailyMonthRead | undefined, storeNames: string[]): boolean {
@@ -68,10 +66,17 @@ export function dailyMonthHasSales(read: DailyMonthRead | undefined, storeNames:
 export function selectCompareMonth(input: {
   metricMonths: string[];
   dailySalesMonths: string[];
+  costMonths?: string[];
+  calendarYear?: string | null;
   monthParam?: string | null;
   yearParam?: string | null;
 }): { year: string; month: string } | null {
-  const years = compareYears(input.metricMonths);
+  const years = compareYears({
+    metricMonths: input.metricMonths,
+    dailyMonths: input.dailySalesMonths,
+    costMonths: input.costMonths,
+    calendarYear: input.calendarYear,
+  });
   if (years.length === 0) return null;
   const yearSet = new Set(years);
   const sales = [...input.metricMonths, ...input.dailySalesMonths].filter(
@@ -139,6 +144,51 @@ export function assembleStoreYear(input: {
       profitMargin: null,
     };
   });
+}
+
+/** 连续月份收成 2026-01~09；断开的段用顿号分开。没有合法月份时是「暂无」。 */
+export function formatMonthSpan(months: readonly string[]): string {
+  const valid = [...new Set(months.filter((month) => MONTH_RE.test(month)))].sort();
+  if (valid.length === 0) return "暂无";
+  const groups: string[][] = [];
+  for (const month of valid) {
+    const last = groups[groups.length - 1];
+    if (!last) {
+      groups.push([month]);
+      continue;
+    }
+    const prev = last[last.length - 1];
+    const consecutive = month.slice(0, 4) === prev.slice(0, 4) && Number(month.slice(5)) === Number(prev.slice(5)) + 1;
+    if (consecutive) last.push(month);
+    else groups.push([month]);
+  }
+  return groups
+    .map((group) => {
+      if (group.length === 1) return group[0];
+      const start = group[0];
+      const end = group[group.length - 1];
+      return start.slice(0, 4) === end.slice(0, 4) ? `${start}~${end.slice(5)}` : `${start}~${end}`;
+    })
+    .join("、");
+}
+
+/** 同一年收成「11、12 月」；跨年时退回月份区间。 */
+export function formatDailyMonthPhrase(months: readonly string[]): string {
+  const valid = [...new Set(months.filter((month) => MONTH_RE.test(month)))].sort();
+  if (valid.length === 0) return "";
+  const year = valid[0].slice(0, 4);
+  if (valid.every((month) => month.slice(0, 4) === year)) {
+    return `${valid.map((month) => String(Number(month.slice(5)))).join("、")} 月`;
+  }
+  return formatMonthSpan(valid);
+}
+
+/** 完整净利口径的说明。只有一个月时写成「目前只有 YYYY-MM 完整」。 */
+export function formatCompletePhrase(months: readonly string[]): string {
+  const valid = [...new Set(months.filter((month) => MONTH_RE.test(month)))].sort();
+  if (valid.length === 0) return "暂无完整口径月份";
+  if (valid.length === 1) return `目前只有 ${valid[0]} 完整`;
+  return `完整口径月份：${formatMonthSpan(valid)}`;
 }
 
 export function compareUnavailableText(user: { demo: boolean; role: string }): string {

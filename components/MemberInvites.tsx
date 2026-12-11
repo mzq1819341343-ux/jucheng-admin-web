@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FALLBACK_BUSINESSES } from "@/lib/businesses";
+import { FALLBACK_BUSINESSES, type BusinessDef } from "@/lib/businesses";
 import {
   INVITE_ROLE_LABEL,
   matchInviteByEmail,
@@ -26,13 +26,16 @@ export default function MemberInvites({
   demo,
   tableReady,
   userId,
+  businesses,
 }: {
   initialInvites: MemberInvite[];
   members: { id: string; display_name: string | null }[];
   demo: boolean;
   tableReady: boolean;
   userId: string | null;
+  businesses?: BusinessDef[];
 }) {
+  const businessList = businesses && businesses.length > 0 ? businesses : FALLBACK_BUSINESSES;
   const [invites, setInvites] = useState<MemberInvite[]>(initialInvites);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MemberInvite["intended_role"]>("staff");
@@ -42,9 +45,9 @@ export default function MemberInvites({
   const [busy, setBusy] = useState<string | null>(null);
 
   const bizName = useMemo(() => {
-    const map = new Map(FALLBACK_BUSINESSES.map((b) => [b.id, b.name]));
+    const map = new Map(businessList.map((b) => [b.id, b.name]));
     return (ids: string[]) => (ids.length ? ids.map((i) => map.get(i) ?? i).join("、") : "无");
-  }, []);
+  }, [businessList]);
 
   if (!tableReady) {
     return (
@@ -247,7 +250,7 @@ export default function MemberInvites({
           <div className="field">
             <label>意向授权</label>
             <div>
-              {FALLBACK_BUSINESSES.map((b) =>
+              {businessList.map((b) =>
                 b.status === "active" ? (
                   <label key={b.id} className="access-toggle">
                     <input

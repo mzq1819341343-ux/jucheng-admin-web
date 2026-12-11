@@ -12,6 +12,21 @@ export interface NamedStore {
   name: string;
 }
 
+/**
+ * 到店分润合计。只加名单里的店，跳过 combined 和上门组，避免新店被算进上门分润。
+ */
+export function sumOperatingStoreProfit(
+  rows: readonly { scope: string; month: string; profit: number | null }[],
+  month: string,
+  storeIds: readonly string[],
+): number {
+  const ids = new Set(storeIds.filter((id) => !isExcludedStore(id)));
+  return rows.reduce((sum, row) => {
+    if (row.month !== month || !ids.has(row.scope)) return sum;
+    return sum + (row.profit ?? 0);
+  }, 0);
+}
+
 export function isExcludedStore(value: string | null | undefined): boolean {
   const text = value?.trim() ?? "";
   return text === "" || text === "combined" || text === DOOR_GROUP_NAME;

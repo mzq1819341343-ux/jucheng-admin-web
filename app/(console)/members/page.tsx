@@ -1,5 +1,6 @@
 import BusinessAccessToggles from "@/components/BusinessAccessToggles";
 import MemberInvites from "@/components/MemberInvites";
+import MemberRoleSelect from "@/components/MemberRoleSelect";
 import { getCurrentUser, getAllMembers, getMemberInvites, getMyBusinesses, ROLE_LABEL, type Profile } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -59,13 +60,14 @@ export default async function MembersPage() {
   const isOwner = user.role === "owner";
   // 指令133 A2 瀑布：成员与待邀请两路独立（仅依赖 user），由串行改并行一层；
   // Nav 的板块查询同批预热请求级缓存。非老板分支仍以空结果占位、不发查询。
-  const [membersRes, invitesRes] = await Promise.all([
+  const [membersRes, invitesRes, businessRes] = await Promise.all([
     isOwner
       ? getAllMembers()
       : Promise.resolve({ members: [] as Profile[], accessByUser: {} as Record<string, string[]>, fromDb: false }),
     isOwner ? getMemberInvites(user) : Promise.resolve({ invites: [], tableReady: true }),
     getMyBusinesses(user),
   ]);
+  const businesses = businessRes.businesses;
   const { members, accessByUser, fromDb } = membersRes;
   const showDemoMembers = isOwner && user.demo && members.length === 0;
   // 指令59 A6：待邀请名单仅老板拉取与渲染（合伙人/店员整节不渲染）。
@@ -137,7 +139,9 @@ export default async function MembersPage() {
                   {DEMO_MEMBERS.map((m) => (
                     <tr key={m.id}>
                       <td>{m.display_name}</td>
-                      <td>{ROLE_LABEL[m.role]}</td>
+                      <td>
+                        <MemberRoleSelect userId={m.id} role={m.role} demo self={false} />
+                      </td>
                       <td>
                         <span className="en">{m.store_scope}</span>
                       </td>
@@ -146,6 +150,7 @@ export default async function MembersPage() {
                           userId={m.id}
                           initialGranted={DEMO_GRANTS[m.id] ?? []}
                           demo
+                          businesses={businesses}
                         />
                       </td>
                     </tr>
@@ -173,8 +178,7 @@ export default async function MembersPage() {
                 首次登录自动生成 <span className="en">profiles</span>（默认 <span className="en">staff</span>）。
               </li>
               <li>
-                <span className="en">Table Editor</span> → <span className="en">profiles</span> 改{" "}
-                <span className="en">role</span> 与 <span className="en">store_scope</span>。
+                成员出现在本页后，直接改角色，并勾选业务板块。
               </li>
               <li>回本页为成员勾选业务板块授权（勾选即保存）。</li>
               <li>成员重新登录后按新角色与授权显示。</li>
@@ -196,7 +200,9 @@ export default async function MembersPage() {
                 {members.map((m) => (
                   <tr key={m.id}>
                     <td>{m.display_name ?? "—"}</td>
-                    <td>{ROLE_LABEL[m.role]}</td>
+                    <td>
+                      <MemberRoleSelect userId={m.id} role={m.role} demo={user.demo} self={m.id === user.id} />
+                    </td>
                     <td>
                       <span className="en">{m.store_scope}</span>
                     </td>
@@ -208,6 +214,7 @@ export default async function MembersPage() {
                           userId={m.id}
                           initialGranted={accessByUser[m.id] ?? []}
                           demo={user.demo}
+                          businesses={businesses}
                         />
                       )}
                     </td>
@@ -229,6 +236,7 @@ export default async function MembersPage() {
               demo={user.demo}
               tableReady={tableReady}
               userId={user.id}
+              businesses={businesses}
             />
           </>
         ) : null}

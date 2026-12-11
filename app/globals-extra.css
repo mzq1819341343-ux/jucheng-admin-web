@@ -17,9 +17,6 @@ table.report td.commission-cell {
 }
 .commission-lines > div + div { margin-top: 4px; }
 /* 工资页与壳正文同一套字体。字阶、圆角、内边距、间距走 .salary-page 上的 --sal-*。 */
-.salary-page {
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
-}
 .salary-page :where(input, button, select, textarea) {
   font-family: inherit;
 }
@@ -33,7 +30,7 @@ table.report td.commission-cell {
   padding: 5px 12px;
   border-radius: 8px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.45;
   border: 1px solid transparent;
@@ -125,7 +122,7 @@ table.report.employee-roster td { vertical-align: top; }
 .fetch-jobs-lines dt {
   min-width: 3.5em;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .fetch-jobs-lines dd { margin: 0; }
 table.report.employee-roster .inline-input { width: 100%; max-width: var(--sal-inline); }
@@ -149,7 +146,7 @@ button.salary-row-edit { margin-left: calc(var(--sal-gap) * 0.5); min-height: ca
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .status-badge.is-done { color: var(--green); background: rgba(127, 176, 105, 0.12); }
@@ -171,25 +168,26 @@ code { overflow-wrap: anywhere; }
 }
 table.report { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.report th, table.report td {
-  padding: 12px 14px;
+  padding: 10px 10px;
   border-bottom: 1px solid var(--border-soft);
   text-align: right;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 400;
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 table.report th:first-child, table.report td:first-child { text-align: left; }
 table.report thead th {
   color: var(--thead-text);
   background: var(--bg-2);
-  font-weight: 600;
-  font-size: 13.5px;
-  letter-spacing: 0.5px;
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0;
   border-bottom: 1px solid var(--border);
 }
 table.report tbody tr { transition: background-color 0.15s ease; }
 table.report tbody tr:hover { background: var(--card-hover); }
-table.report tr.total td { font-weight: 700; background: var(--card-hover); border-top: 1px solid var(--border); }
+table.report tr.total td { font-size: 14px; font-weight: 600; background: var(--card-hover); border-top: 1px solid var(--border); }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 
 /* ---------- buttons / forms ---------- */
@@ -353,7 +351,7 @@ ol.steps li, ul.plain li { margin-bottom: 7px; }
 }
 .tag-ok { color: var(--green); border-color: rgba(67, 181, 129, 0.5); }
 .tag-pending { color: var(--gold); border-color: var(--gold-dim); }
-.tag-current { box-shadow: 0 0 0 1.5px var(--gold); font-weight: 700; }
+.tag-current { box-shadow: 0 0 0 1.5px var(--gold); font-weight: 600; }
 .flow-steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0 0 14px; padding: 0; }
 .flow-steps li { border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--muted); }
 .flow-steps li.current { border-color: var(--gold); color: var(--gold); }
@@ -432,22 +430,22 @@ footer.site-footer {
   animation: fadeUp 1s ease backwards;
 }
 .login-brand-name {
-  font-family: var(--serif);
-  font-size: 72px;
-  font-weight: 700;
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 600;
   color: var(--gold);
-  letter-spacing: 12px;
-  margin-left: 12px;
+  letter-spacing: 0.08em;
+  margin-left: 0;
   line-height: 1.1;
   text-shadow: 0 0 36px var(--brand-glow), 0 0 110px var(--brand-glow);
   animation: fadeUp 0.85s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
 }
 .login-brand-slogan {
-  font-family: "KaiTi", "STKaiti", "Kaiti SC", "Songti SC", "STSong", serif;
+  font-family: inherit;
   color: var(--text);
   opacity: 0.92;
-  font-size: 22px;
-  letter-spacing: 5px;
+  font-size: 16px;
+  letter-spacing: 0.08em;
   margin-top: 15px;
   margin-left: 5px;
   animation: fadeUp 0.85s 0.18s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
@@ -636,10 +634,10 @@ footer.site-footer {
     border-bottom: 1px solid var(--border);
   }
   .nav-mobile-title {
-    font-family: var(--serif);
+    font-family: inherit;
     font-size: 20px;
-    font-weight: 700;
-    letter-spacing: 3px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
     color: var(--text);
     line-height: 1;
   }
@@ -694,20 +692,20 @@ footer.site-footer {
   .kpi-row { grid-template-columns: 1fr; } /* KPI 卡纵向堆叠 */
   .kpi-row.kpi-row-sm { grid-template-columns: repeat(2, 1fr); } /* 紧凑运营行小屏保持两列 */
   .hero-net { padding: 26px 22px 24px; }
-  .hero-net .kpi-value { --kpi-fs: 58px; }
+  .hero-net .kpi-value { --kpi-fs: 28px; }
   .cost-details { padding: 4px 16px 2px; }
   .annual-strip { gap: 4px 18px; padding: 12px 16px; }
   .biz-grid { grid-template-columns: 1fr; }
   .kpi-wide { grid-column: span 1; }
-  .kpi-value { --kpi-fs: 48px; }
-  .kpi-hero .kpi-value { --kpi-fs: 60px; }
+  .kpi-value { --kpi-fs: 28px; }
+  .kpi-hero .kpi-value { --kpi-fs: 28px; }
   .kpi-card { padding: 26px 24px 22px; }
   .net-panel, .net-summary-card { grid-template-columns: 1fr; gap: 18px; padding: 26px 24px; }
   .net-line { gap: 12px; }
   .kpi-sub { font-size: 13px; }
   .card { padding: 22px 18px; }
   .card.table-wrap { padding: 14px 12px; }
-  h1.page-title { font-size: 30px; }
+  h1.page-title { font-size: 24px; }
   .section-title { font-size: 20px; margin: 40px 0 16px; }
   .container { padding: 20px 18px 56px; }
   .biz-name { font-size: 25px; }
@@ -716,14 +714,14 @@ footer.site-footer {
   .form-row .field { flex: 1 1 auto; width: 100%; }
   .fetch-jobs-actions .btn { flex: 1 1 100%; }
   .login-wrap { padding: 40px 18px 48px; }
-  .login-brand-name { font-size: 52px; }
+  .login-brand-name { font-size: 28px; }
   .login-card { padding: 26px 22px 22px; }
   table.report th, table.report td { padding: 11px 12px; }
 }
 @media (max-width: 400px) {
-  .kpi-value { --kpi-fs: 42px; }
-  .kpi-hero .kpi-value { --kpi-fs: 50px; }
-  .hero-net .kpi-value { --kpi-fs: 52px; }
+  .kpi-value { --kpi-fs: 24px; }
+  .kpi-hero .kpi-value { --kpi-fs: 24px; }
+  .hero-net .kpi-value { --kpi-fs: 24px; }
   .biz-grid { grid-template-columns: 1fr; }
   .hero-net { padding: 24px 18px 22px; }
   .hero-net-label { letter-spacing: 0.08em; font-size: 13px; }
@@ -747,7 +745,15 @@ footer.site-footer {
 
 /* ---------- 多店对比：卡片、月份、逐月表共用这一页的字阶 ---------- */
 .compare-page { min-width: 0; max-width: 100%; }
-.compare-page .page-desc { margin-bottom: 1.25rem; font-size: 0.9375rem; line-height: 1.55; }
+.compare-page .page-desc { margin-bottom: 1.25rem; font-size: 14px; line-height: 1.55; }
+.compare-page .section-title::before { content: none; }
+.compare-page .chip,
+.compare-page .chip-active,
+.overview-page .ov-jump .chip,
+.overview-page .ov-jump .chip-active {
+  font-size: 14px;
+  font-weight: 500;
+}
 .compare-filters {
   display: flex;
   flex-direction: column;
@@ -766,9 +772,9 @@ footer.site-footer {
 }
 .compare-filter-label {
   flex: none;
-  color: var(--label);
-  font-size: 0.875rem;
-  font-weight: 600;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.4;
 }
 .compare-month-filter { flex-wrap: nowrap; }
@@ -782,7 +788,8 @@ footer.site-footer {
   justify-content: center;
   padding-inline: 0.2rem;
   min-width: 0;
-  font-size: 0.875rem;
+  font-size: 14px;
+  font-weight: 500;
 }
 @container (max-width: 36rem) {
   .compare-month-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -799,68 +806,94 @@ a.chip { text-decoration: none; }
 }
 .compare-card { animation: none; min-width: 0; }
 .compare-store {
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.35;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.75rem;
 }
 .compare-main {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
   min-width: 0;
-  padding-bottom: 0.75rem;
+  padding-bottom: 0.65rem;
   margin-bottom: 0.15rem;
-  border-bottom: 1px solid var(--border);
-  color: var(--label);
-  font-size: 0.9375rem;
-  line-height: 1.45;
+  border-bottom: none;
+  color: var(--muted);
+  line-height: 1.2;
 }
-.compare-main > span:first-child { min-width: 0; }
+.compare-main-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
 .compare-main strong {
   color: var(--text);
   min-width: 0;
-  font-size: 1.85em;
-  font-weight: 650;
+  font-size: 28px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1.15;
+  text-align: left;
   white-space: nowrap;
 }
 .compare-main strong.compare-note-value {
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 500;
   white-space: normal;
-  text-align: right;
+  text-align: left;
+  color: var(--muted);
 }
-.compare-main .compare-unit { font-size: 0.62em; font-weight: 600; color: var(--label); }
+.compare-main .compare-unit {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--label);
+  margin-left: 0.25rem;
+}
 .compare-card .net-line {
   gap: 0.75rem;
-  padding: 0.62rem 0;
-  color: var(--label);
-  font-size: 0.9375rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text);
+  font-size: 14px;
   line-height: 1.45;
 }
+.compare-card .net-line span { font-weight: 400; color: var(--label); }
 .compare-card .net-line strong {
-  font-size: 1em;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--text);
+}
+.compare-card .net-line.is-faint,
+.compare-card .net-line.is-faint span,
+.compare-card .net-line.is-faint strong {
+  color: var(--faint);
+  font-weight: 400;
+}
+.compare-faint { color: var(--faint); font-weight: 400; }
+.compare-page .compare-scroll {
+  background:
+    linear-gradient(to left, var(--card), rgba(255, 255, 255, 0)) right center / 28px 100% no-repeat scroll,
+    var(--card);
 }
 .compare-page table.report th,
 .compare-page table.report td {
-  font-size: 0.875rem;
-  font-weight: 500;
+  padding: 8px 8px;
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.4;
 }
 .compare-page table.report thead th {
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   letter-spacing: 0;
 }
 .compare-page table.report thead tr:first-child th[colspan] { text-align: center; }
 .compare-page table.report tr.total td {
-  font-size: 0.875rem;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
 }
 table.report tr.row-selected td { background: var(--notice-bg); }
 .th-note { display: block; font-size: 0.75rem; font-weight: 500; color: var(--faint); letter-spacing: 0; margin-top: 2px; }
@@ -890,8 +923,8 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .drill[open ] > summary .drill-name::after { content: "▾"; }
 .drill > summary strong { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .drill-children { padding: 0 0 8px 16px; border-left: 1px dashed var(--border-soft); margin: 0 0 8px 6px; }
-.drill-children .net-line { font-size: 13.5px; padding: 7px 0; }
-.drill .share, .net-line .share { color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; margin-left: 10px; white-space: nowrap; }
+.drill-children .net-line { font-size: 13px; padding: 7px 0; }
+.drill .share, .net-line .share { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: 10px; white-space: nowrap; }
 
 /* ---------- 动效降级（指令35：reduced-motion 下关闭/大幅减弱全部动画与过渡） ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -926,7 +959,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   --sal-stack: 1.75rem;
   --sal-radius: 0.75rem;
   --sal-fs-page: 1.75rem;
-  --sal-fs-title: 1.125rem;
+  --sal-fs-title: 1.25rem;
   --sal-fs-body: 0.875rem;
   --sal-fs-meta: 0.75rem;
   --sal-fs-kpi: 1.75rem;
@@ -1015,7 +1048,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .salary-page .salary-tier-name {
   margin: 0 0 calc(var(--sal-gap) * 0.35);
   font-size: var(--sal-fs-body);
-  font-weight: 700;
+  font-weight: 600;
 }
 .salary-page .salary-tier-grid {
   display: grid;
@@ -1047,7 +1080,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .salary-page .salary-subhead {
   margin: var(--sal-stack) 0 var(--sal-gap);
   font-size: var(--sal-fs-title);
-  font-weight: 700;
+  font-weight: 600;
 }
 .salary-page .salary-actions { margin-top: var(--sal-gap); }
 .salary-page .salary-actions-row,
@@ -1081,7 +1114,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   padding: var(--sal-gap) var(--sal-gap) var(--sal-gap) 0;
   position: relative;
   font-size: var(--sal-fs-title);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 .salary-page .salary-fold > summary::-webkit-details-marker { display: none; }
@@ -1131,11 +1164,11 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   --ov-fold-num: 2rem;
   --ov-block-gap: 1.75rem;
   --ov-sight-min: 9.5rem;
-  --ov-note: 0.8125rem;
-  --ov-title: 1.5rem;
+  --ov-note: 13px;
+  --ov-title: 20px;
   --ov-card-pad: 0.85rem 0.9rem;
-  --ov-card-value: 1.35rem;
-  --ov-card-label: 0.75rem;
+  --ov-card-value: 28px;
+  --ov-card-label: 13px;
   --ov-chart-h: 9.5rem;
   --ov-bar-h: 0.7rem;
   --ov-cols: 6;
@@ -1162,8 +1195,27 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .overview-page .ov-toolbar {
   display: flex;
   align-items: center;
-  gap: calc(var(--ov-gap) * 0.5);
+  gap: calc(var(--ov-gap) * 0.75);
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.overview-page .ov-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--ov-gap) * 0.35);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.2rem 0.35rem 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--ov-radius);
+  background: var(--bg-2);
+}
+.overview-page .ov-filter-label {
+  color: var(--label);
+  font-size: var(--ov-note);
+  font-weight: 600;
 }
 .overview-page .ov-query { color: var(--muted); font-size: var(--ov-note); }
 .overview-page .ov-month-btn {
@@ -1185,7 +1237,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 }
 .overview-page .ov-metrics {
   display: grid;
-  grid-template-columns: repeat(var(--ov-cols), minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));
   gap: var(--ov-gap);
 }
 .overview-page .ov-metric,
@@ -1206,7 +1258,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .overview-page .ov-metric-value {
   margin-top: calc(var(--ov-gap) * 0.35);
   font-size: var(--ov-card-value);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
@@ -1260,7 +1312,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .person-month .pm-value {
   margin-top: calc(var(--pm-gap) * 0.35);
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .person-month .pm-daily {
@@ -1346,7 +1398,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 }
 .overview-page .ov-rank-name { min-width: 0; overflow-wrap: anywhere; }
 .overview-page .ov-rank-amt {
-  font-weight: 700;
+  font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -1411,7 +1463,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 .overview-page .ov-detail-block h3 {
   margin: 0 0 calc(var(--ov-gap) * 0.65);
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 .overview-page .ov-fold,
@@ -1521,10 +1573,13 @@ table.report tr.row-selected td { background: var(--notice-bg); }
     --ov-fold-pad-x: 0.85rem;
     --ov-quiet-name: 1.05rem;
     --ov-cols: 2;
-    --ov-card-value: 1.2rem;
+    --ov-card-value: 24px;
     --ov-chart-h: 7.5rem;
-    --ov-title: 1.35rem;
+    --ov-title: 20px;
     --ov-block-gap: 1.25rem;
+  }
+  .overview-page .ov-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .overview-page .ov-charts,
   .overview-page .ov-split,

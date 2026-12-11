@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { SectionSkeleton } from "@/components/PageSkeleton";
-import FetchRefreshMarkerLine from "@/components/FetchRefreshMarker";
 import DailySalesChart from "@/components/DailySalesChart";
 import PersonStoreTargetForm from "@/components/PersonStoreTargetForm";
 import {
@@ -18,7 +17,6 @@ import {
   describeMonthCosts,
   getSalaryDetailImport,
   salaryDetailByMonth,
-  getFetchRefreshMarker,
   getStores,
   getMonthlySalesTargets,
   getEmployees,
@@ -26,7 +24,6 @@ import {
   type StoreCost,
   type ExpenseClaim,
   type SalaryDetailImportRow,
-  type FetchRefreshMarker,
   type MetricRow,
 } from "@/lib/data";
 import { buildOperatingMetrics, coverageRange, wageCheckNote } from "@/lib/operating";
@@ -35,6 +32,8 @@ import {
   groupMoney,
   presentDailySales,
   readDailySalesForOwner,
+  readDailyYearsForOwner,
+  readLatestDailyWrite,
   trendSeries,
   type RankRow,
 } from "@/lib/daily-person-store-sales";
@@ -51,13 +50,13 @@ import { loadMistakeTotals } from "@/lib/salary-mistake-query";
 import {
   buildRealtimeSalary,
   isMissingHandFillColumn,
-  isYearMonth,
   realtimeReadDecision,
   type RealtimeSalaryResponse,
   type SalaryRealtimeDraftRow,
   shanghaiYearMonth,
 } from "@/lib/salary-realtime";
 import { STORE_LABEL, STORE_SHORT_LABEL, COST_TYPE_LABEL, type CostType, type StoreScope } from "@/lib/stores";
+import { compareYears, monthsOfYear } from "@/lib/calendar-years";
 import { listOperatingStores } from "@/lib/store-catalog";
 
 export const dynamic = "force-dynamic";
@@ -143,22 +142,6 @@ function EmptyPlot({ note }: { note: string }) {
 const DRAFT_SELECT =
   "person_name, user_id, as_of, base_amount, door_amount, online_amount, store_amount, accessories_amount, gross_amount, deduction_amount, net_amount, caliber";
 
-async function loadLatestDraftMonth(): Promise<string | null> {
-  const actor = await readSalaryActor();
-  if (!actor.ok) return null;
-  if (realtimeReadDecision({ month: "2000-01", authenticated: true, role: actor.role }) !== 200) return null;
-  const { data, error } = await actor.supabase.from("salary_realtime_draft").select("month, person_name");
-  if (error || !data) return null;
-  let latest: string | null = null;
-  for (const row of data as { month?: unknown; person_name?: unknown }[]) {
-    const month = typeof row.month === "string" ? row.month : "";
-    const name = typeof row.person_name === "string" ? row.person_name.trim() : "";
-    if (!isYearMonth(month) || name === "") continue;
-    if (latest === null || month > latest) latest = month;
-  }
-  return latest;
-}
-
 async function loadPayrollTotals(month: string): Promise<RealtimeSalaryResponse | null> {
   const actor = await readSalaryActor();
   if (!actor.ok) return null;
@@ -233,7 +216,7 @@ async function OverviewContent({
   const withData = hasAihuishou && sensitive;
   const canReadPayroll = (user.role === "owner" || user.role === "partner") && realMode(user);
   const rosterKnown = user.role === "owner" || user.role === "partner";
-  const [combinedMetrics, storeMetrics, costs, expenseInput, detailRows, allClaims, refreshMarker, latestDraftMonth, dbStores, salesTargets, employees] =
+  const [combinedMetrics, storeMetrics, costs, expenseInput, detailRows, allClaims, dbStores, salesTargets, employees] =
     await Promise.all([
       getMetrics("combined", user.role),
       hasAihuishou ? getStoreMetrics(user.role) : Promise.resolve({ rows: [] as MetricRow[], fromDb: false }),
@@ -247,10 +230,6 @@ async function OverviewContent({
       hasAihuishou && user.role !== "partner"
         ? getExpenseClaims(user)
         : Promise.resolve<ExpenseClaim[]>([]),
-      hasAihuishou
-        ? getFetchRefreshMarker(user)
-        : Promise.resolve<FetchRefreshMarker | null>(null),
-      canReadPayroll ? loadLatestDraftMonth() : Promise.resolve<string | null>(null),
       hasAihuishou ? getStores(user) : Promise.resolve<StoreOption[]>([]),
       hasAihuishou ? getMonthlySalesTargets(user) : Promise.resolve<MonthlySalesTargetRead>({ ok: true, rows: [] }),
       hasAihuishou && rosterKnown ? getEmployees(user) : Promise.resolve([]),
@@ -258,9 +237,8 @@ async function OverviewContent({
   const rows = combinedMetrics.rows;
   const latest = rows[rows.length - 1];
   const calendarMonth = shanghaiYearMonth();
-  const prevCalendarMonth = shiftMonth(calendarMonth, -1);
-  const requested = monthParam && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : null;
-  const selected = requested ?? latestDraftMonth ?? latest?.month ?? calendarMonth;
+  const requested = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : null;
+  const selected = requested ?? calendarMonth;
   const totalProfit = rows.reduce((s, r) => s + (r.profit ?? 0), 0);
   const totalOrders = rows.reduce((s, r) => s + (r.orders ?? 0), 0);
   const totalDoor = rows.reduce((s, r) => s + (r.door_orders ?? 0), 0);
@@ -283,12 +261,30 @@ async function OverviewContent({
       ? dbStores
       : (["wanda", "friendship"] as const).map((id) => ({ id, name: STORE_LABEL[id] }));
   const realOwner = user.role === "owner" && realMode(user);
-  const [payroll, sales] = await Promise.all([
+  const [payroll, sales, latestWrite, dailyYearRead] = await Promise.all([
     canReadPayroll ? loadPayrollTotals(selected) : Promise.resolve<RealtimeSalaryResponse | null>(null),
     hasAihuishou
       ? readDailySalesForOwner({ role: realOwner ? user.role : null, month: selected })
       : Promise.resolve(null),
+    realOwner ? readLatestDailyWrite({ role: user.role }) : Promise.resolve(null),
+    realOwner ? readDailyYearsForOwner({ role: user.role }) : Promise.resolve(null),
   ]);
+  const dailyWrittenAt = latestWrite && latestWrite.ok ? latestWrite.writtenAt : null;
+  const dailyYears = dailyYearRead && dailyYearRead.ok ? dailyYearRead.years : [];
+  const pickerYears = compareYears({
+    metricMonths: [...rows.map((row) => row.month), ...storeMetrics.rows.map((row) => row.month)],
+    dailyMonths: dailyYears,
+    costMonths: costs.map((cost) => cost.month),
+    calendarYear: calendarMonth.slice(0, 4),
+  });
+  const selectedYear = selected.slice(0, 4);
+  if (/^\d{4}$/.test(selectedYear) && !pickerYears.includes(selectedYear)) {
+    pickerYears.push(selectedYear);
+    pickerYears.sort();
+  }
+  const yearMonths = monthsOfYear(/^\d{4}$/.test(selectedYear) ? selectedYear : calendarMonth.slice(0, 4));
+  const prevSelected = shiftMonth(selected, -1);
+  const nextSelected = shiftMonth(selected, 1);
   const storeOptions: StoreOption[] = listOperatingStores({
     roster,
     metricScopes: [...metricsByScope.keys()],
@@ -331,6 +327,8 @@ async function OverviewContent({
     ? presentDailySales(sales.detail, storeFilter === "all" ? null : storeName)
     : null;
   const hasDaily = Boolean(salesView && salesView.daily.length > 0);
+  const dailyRecycle = hasDaily && salesView ? salesView.recycleStoreTotal : null;
+  const dailyOnline = hasDaily && salesView ? salesView.onlineTotal : null;
   const dailyNote = !realOwner
     ? user.demo
       ? "没有按日实绩"
@@ -427,43 +425,83 @@ async function OverviewContent({
           {hasAihuishou ? (
             <div className="ov-toolbar">
               <span className="ov-query">查询月份 {monthLabel(selected)}</span>
-              <Link
-                href={monthHref(prevCalendarMonth, denied, storeFilter)}
-                className="ov-month-btn"
-                aria-current={selected === prevCalendarMonth ? "page" : undefined}
-              >
-                上月
-              </Link>
-              <Link
-                href={monthHref(calendarMonth, denied, storeFilter)}
-                className="ov-month-btn"
-                aria-current={selected === calendarMonth ? "page" : undefined}
-              >
-                本月
-              </Link>
-              <Link
-                href={monthHref(selected, denied, "all")}
-                className="ov-month-btn"
-                aria-current={storeFilter === "all" ? "page" : undefined}
-              >
-                全部
-              </Link>
-              {storeOptions.map((store) => (
-                <Link
-                  key={store.id}
-                  href={monthHref(selected, denied, store.id)}
-                  className="ov-month-btn"
-                  aria-current={storeFilter === store.id ? "page" : undefined}
-                >
-                  {store.name}
+              <div className="ov-filter" role="group" aria-label="月份">
+                <span className="ov-filter-label">月份</span>
+                <Link href={monthHref(prevSelected, denied, storeFilter)} className="ov-month-btn">
+                  上一月
                 </Link>
-              ))}
+                <Link
+                  href={monthHref(calendarMonth, denied, storeFilter)}
+                  className="ov-month-btn"
+                  aria-current={selected === calendarMonth ? "page" : undefined}
+                >
+                  本月
+                </Link>
+                <Link href={monthHref(nextSelected, denied, storeFilter)} className="ov-month-btn">
+                  下一月
+                </Link>
+              </div>
+              <div className="ov-filter" role="group" aria-label="门店">
+                <span className="ov-filter-label">门店</span>
+                <Link
+                  href={monthHref(selected, denied, "all")}
+                  className="ov-month-btn"
+                  aria-current={storeFilter === "all" ? "page" : undefined}
+                >
+                  全部门店
+                </Link>
+                {storeOptions.map((store) => (
+                  <Link
+                    key={store.id}
+                    href={monthHref(selected, denied, store.id)}
+                    className="ov-month-btn"
+                    aria-current={storeFilter === store.id ? "page" : undefined}
+                  >
+                    {store.name}
+                  </Link>
+                ))}
+              </div>
             </div>
           ) : null}
         </header>
-        {refreshMarker ? (
+        {hasAihuishou ? (
+          <div className="compare-filters ov-jump">
+            <div className="compare-filter" role="navigation" aria-label="年份">
+              <span className="compare-filter-label">年份</span>
+              {pickerYears.map((year) => (
+                <Link
+                  key={year}
+                  href={monthHref(year === selectedYear ? selected : `${year}-01`, denied, storeFilter)}
+                  className={`chip${year === selectedYear ? " chip-active" : ""}`}
+                  aria-current={year === selectedYear ? "page" : undefined}
+                >
+                  {year}
+                </Link>
+              ))}
+            </div>
+            <div className="compare-filter compare-month-filter" role="navigation" aria-label="选择月份">
+              <span className="compare-filter-label">月份</span>
+              <div className="compare-month-chips">
+                <div className="compare-month-grid">
+                  {yearMonths.map((month) => (
+                    <Link
+                      key={month}
+                      href={monthHref(month, denied, storeFilter)}
+                      className={`chip${month === selected ? " chip-active" : ""}`}
+                      aria-current={month === selected ? "page" : undefined}
+                      aria-label={month}
+                    >
+                      {Number(month.slice(5))}月
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+        {dailyWrittenAt ? (
           <div className="ov-marker">
-            <FetchRefreshMarkerLine marker={refreshMarker} />
+            <p className="page-desc">数据更新：按日数据最后写入 {dailyWrittenAt}</p>
           </div>
         ) : null}
 
@@ -486,8 +524,8 @@ async function OverviewContent({
               <MetricSlot
                 href={reportsHref}
                 label={`${monthLabel(selected)}门店回收`}
-                text={recycle === null ? "暂无" : `${money(recycle)} 元`}
-                kind={recycle === null ? "note" : "num"}
+                text={dailyRecycle !== null ? `${groupMoney(dailyRecycle)} 元` : recycle === null ? "暂无" : `${money(recycle)} 元`}
+                kind={dailyRecycle !== null || recycle !== null ? "num" : "note"}
                 sub={
                   scopedRow
                     ? storeFilter === "all"
@@ -509,10 +547,10 @@ async function OverviewContent({
                 sub={hasDaily ? "配件销售额" : dailyNote}
               />
               <MetricSlot
-                href={salaryHref}
                 label="网单"
-                text={hasRoster ? `${money2(payroll!.totals.online)} 元` : "暂无"}
-                kind={hasRoster ? "num" : "note"}
+                text={dailyOnline !== null ? `${groupMoney(dailyOnline)} 元` : "暂无"}
+                kind={dailyOnline !== null ? "num" : "note"}
+                sub={dailyOnline !== null ? "不含券" : undefined}
               />
               <MetricSlot
                 href={salaryHref}
