@@ -156,13 +156,9 @@ export default async function ComparePage({
   return (
     <>
       <main className="container compare-page">
-        <div className="eyebrow">
-          <span className="en">AIHUISHOU · COMPARE</span>
-          <span className="eyebrow-cn">业务板块 · 爱回收</span>
-        </div>
         <h1 className="page-title">多店对比</h1>
         <p className="page-desc">
-          同一个月里，有数据的门店并排。2026-01 至 2026-09 仍是到店分润，与报表页同一核算来源。没有月度分润的月份，销售用经营概览同一套门店回收按日合计；没有销售数时显示「暂无」，不把 0 当成业绩。新店的数据进来后会自动多出一列。营收口径待接入（订单金额数据缺失），利润率（营收）整列「—」，不以分润冒充。
+          有数据的门店并排。1–9 月是到店分润，其后是门店回收；没有数显示「暂无」，不把 0 当成业绩。营收利润率待接入。
         </p>
 
         {selected ? (
@@ -184,18 +180,23 @@ export default async function ComparePage({
                 </Link>
               ))}
             </div>
-            <div className="compare-filter" role="navigation" aria-label="月份">
+            <div className="compare-filter compare-month-filter" role="navigation" aria-label="月份">
               <span className="compare-filter-label">月份</span>
-              {yearMonths.map((month) => (
-                <Link
-                  key={month}
-                  href={`/business/aihuishou/compare?month=${month}`}
-                  className={`chip${month === selected.month ? " chip-active" : ""}`}
-                  aria-current={month === selected.month ? "page" : undefined}
-                >
-                  {month}
-                </Link>
-              ))}
+              <div className="compare-month-chips">
+                <div className="compare-month-grid">
+                  {yearMonths.map((month) => (
+                    <Link
+                      key={month}
+                      href={`/business/aihuishou/compare?month=${month}`}
+                      className={`chip${month === selected.month ? " chip-active" : ""}`}
+                      aria-current={month === selected.month ? "page" : undefined}
+                      aria-label={month}
+                    >
+                      {Number(month.slice(5))}月
+                    </Link>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         ) : (
@@ -214,7 +215,7 @@ export default async function ComparePage({
             </div>
             {sensitive && selectedCells.every(({ cell }) => cell?.netAfterCosts == null) ? (
               <p className="page-desc" style={{ marginTop: 12 }}>
-                {selected.month} 尚无完整净利口径：净利暂定与利润率显示「—」，待该月工资分摊与已知扣款补齐后出数，不估算（当前仅 2026-09 完整）。
+                本月净利和利润率显示「—」，不估算。目前只有 2026-09 完整。
               </p>
             ) : null}
 
@@ -264,12 +265,8 @@ export default async function ComparePage({
               </table>
             </div>
             <p className="page-desc" style={{ marginTop: 12 }}>
-              {sensitive
-                ? "单店净利暂定 = 该店净利暂定（到店口径，已扣该店工资分摊与已知扣款）− 该店当月门店成本；仅 2026-09 有完整口径，其余月份显示「—」不估算。"
-                : ""}
-              报销为公司级花费，不摊入单店对比（公司口径见报表页与总览）。上门单只看各店合计，不计入单店业绩。
-              友谊店 2026-02 开业，2026-01 无经营数据。
-              2026-11 与 2026-12 的销售数是门店回收按日合计（与经营概览同一读法，只加门店回收，不含网单，不含石河子-聚成云上门组）。没有这家店的非零门店回收时显示「暂无」，不把 0 当成业绩，销售合计也不把这个月记成 0。
+              {sensitive ? "净利只在 2026-09 出数。" : ""}
+              11、12 月是门店回收按日合计，不含上门组；没有数显示「暂无」，合计不记成 0。报销不摊入单店。友谊店 2026-02 开业。
             </p>
           </>
         ) : null}
@@ -287,10 +284,7 @@ function StoreHead({ sensitive }: { sensitive: boolean }) {
           <th>门店成本（元）</th>
           <th>净利暂定·扣成本后（元）</th>
           <th>利润率（分润）</th>
-          <th>
-            利润率（营收）
-            <span className="th-note">营收待接入</span>
-          </th>
+          <th>利润率（营收）</th>
         </>
       ) : (
         <th>营收（元）</th>

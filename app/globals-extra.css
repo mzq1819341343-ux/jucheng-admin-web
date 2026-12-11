@@ -745,13 +745,14 @@ footer.site-footer {
   .cat-row .cat-value { font-size: 13px; }
 }
 
-/* ---------- 两店对比：年份 + 月份两排，双列大字卡 ---------- */
+/* ---------- 多店对比：卡片、月份、逐月表共用这一页的字阶 ---------- */
 .compare-page { min-width: 0; max-width: 100%; }
+.compare-page .page-desc { margin-bottom: 1.25rem; font-size: 0.9375rem; line-height: 1.55; }
 .compare-filters {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 4px 0 8px;
+  gap: 0.75rem;
+  margin: 0 0 0.5rem;
   min-width: 0;
   max-width: 100%;
 }
@@ -759,60 +760,114 @@ footer.site-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   min-width: 0;
   max-width: 100%;
 }
 .compare-filter-label {
   flex: none;
   color: var(--label);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.compare-month-filter { flex-wrap: nowrap; }
+.compare-month-chips { container-type: inline-size; flex: 1 1 auto; min-width: 0; }
+.compare-month-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.compare-month-grid .chip {
+  justify-content: center;
+  padding-inline: 0.2rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+@container (max-width: 36rem) {
+  .compare-month-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container (max-width: 22rem) {
+  .compare-month-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 a.chip { text-decoration: none; }
 .compare-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1.25rem;
   min-width: 0;
 }
 .compare-card { animation: none; min-width: 0; }
-.compare-store { font-size: 24px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 14px; }
+.compare-store {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  margin-bottom: 0.85rem;
+}
 .compare-main {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: 0.75rem;
   min-width: 0;
-  padding-bottom: 12px;
-  margin-bottom: 6px;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.15rem;
   border-bottom: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 15px;
+  color: var(--label);
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
 .compare-main > span:first-child { min-width: 0; }
 .compare-main strong {
   color: var(--text);
   min-width: 0;
-  font-size: clamp(18px, 4vw, 36px);
-  font-weight: 700;
+  font-size: 1.85em;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.2;
   white-space: nowrap;
 }
 .compare-main strong.compare-note-value {
-  font-size: clamp(16px, 2.6vw, 22px);
   font-weight: 600;
   white-space: normal;
   text-align: right;
 }
-.compare-main .compare-unit { font-size: 15px; font-weight: 600; color: var(--label); }
+.compare-main .compare-unit { font-size: 0.62em; font-weight: 600; color: var(--label); }
+.compare-card .net-line {
+  gap: 0.75rem;
+  padding: 0.62rem 0;
+  color: var(--label);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.compare-card .net-line strong {
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--text);
+}
+.compare-page table.report th,
+.compare-page table.report td {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.compare-page table.report thead th {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.compare-page table.report thead tr:first-child th[colspan] { text-align: center; }
+.compare-page table.report tr.total td {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
 table.report tr.row-selected td { background: var(--notice-bg); }
-.th-note { display: block; font-size: 11.5px; font-weight: 500; color: var(--faint); letter-spacing: 0; margin-top: 2px; }
+.th-note { display: block; font-size: 0.75rem; font-weight: 500; color: var(--faint); letter-spacing: 0; margin-top: 2px; }
 @media (max-width: 720px) {
   .compare-grid { grid-template-columns: minmax(0, 1fr); }
-  .compare-store { font-size: 20px; }
+  .compare-month-filter { flex-wrap: wrap; }
+  .compare-month-chips { flex-basis: 100%; }
 }
 
 /* ---------- 花费拆解下钻（指令52）：仪表盘净利面板内的可展开层级 ---------- */
