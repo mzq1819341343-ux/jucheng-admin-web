@@ -665,7 +665,7 @@ describe("daily sales source guard", () => {
     assert.match(page, /readLatestDailyWrite/);
     assert.match(page, /accessories_sales/);
     assert.match(page, /onlineTotal/);
-    assert.match(page, /数据更新：按日数据最后写入/);
+    assert.match(page, /更新于 /);
     assert.match(page, /全部门店/);
     assert.match(page, /ov-filter-label">月份/);
     assert.match(page, /ov-filter-label">门店/);
