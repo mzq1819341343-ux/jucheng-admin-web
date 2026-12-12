@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildFetchRunsUrl, interpretFetchRuns, readRecentFetchRuns, rowNeedsReauth } from "./fetch-run-status.ts";
+import { buildFetchRunsUrl, interpretFetchRuns, readRecentFetchRuns, rowNeedsReauth, stalenessDays } from "./fetch-run-status.ts";
 
 describe("fetch run reauth", () => {
   it("flags login failures and ignores a successful later task", () => {
@@ -15,10 +15,28 @@ describe("fetch run reauth", () => {
     );
     assert.equal(view.needsReauth, true);
     assert.equal(view.latestMonth, "2028-01");
-    assert.equal(view.latestAt, "2028-01-03 01:02");
+    assert.equal(view.latestAt, "2028-01-03 09:02");
     const quiet = interpretFetchRuns([{ month: "2026-12", status: "success", finished_at: "2026-12-02T00:00:00Z" }], false);
     assert.equal(quiet.needsReauth, false);
+    assert.equal(quiet.latestAt, "2026-12-02 08:00");
     assert.equal(interpretFetchRuns([], true).needsReauth, true);
+    const queued = interpretFetchRuns(
+      [
+        { month: "2026-12", status: "success", finished_at: "2026-12-03T00:00:00Z" },
+        { month: "2026-11", status: "queued", login: true, created_at: "2026-11-12T16:52:00Z" },
+      ],
+      false,
+    );
+    assert.equal(queued.needsReauth, false);
+    const blocked = interpretFetchRuns(
+      [{ month: "2026-11", status: "queued", login: true, created_at: "2026-11-12T16:52:00Z" }],
+      false,
+    );
+    assert.equal(blocked.needsReauth, true);
+    assert.equal(blocked.latestAt, "2026-11-13 00:52");
+    const now = new Date("2026-11-15T00:52:00Z");
+    assert.equal(stalenessDays("2026-11-12T16:52:00Z", now), 2);
+    assert.equal(stalenessDays("2026-11-14T00:52:00Z", now), null);
   });
 
   it("does not query unless the caller is owner or partner", async () => {

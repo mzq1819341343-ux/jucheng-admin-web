@@ -29,7 +29,7 @@ table.report td.commission-cell {
   display: inline-block;
   padding: 5px 12px;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.45;
@@ -145,7 +145,7 @@ button.salary-row-edit { margin-left: calc(var(--sal-gap) * 0.5); min-height: ca
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 4px 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -176,7 +176,16 @@ table.report th, table.report td {
   font-weight: 400;
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
-table.report th:first-child, table.report td:first-child { text-align: left; }
+table.report th:first-child, table.report td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
+  text-align: left;
+}
+table.report thead th:first-child { z-index: 2; background: var(--bg-2); }
+.compare-total-split { display: block; white-space: nowrap; }
+.tag-stale { background: #fde8e6; color: #a9342c; border-color: #e7b2ac; }
 table.report thead th {
   color: var(--thead-text);
   background: var(--bg-2);
@@ -201,7 +210,7 @@ table.report tr.total td { font-size: 14px; font-weight: 600; background: var(--
   border: 1px solid var(--gold);
   border-radius: 9px;
   padding: 10px 20px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
@@ -275,7 +284,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* 并排表单行（工资规则 / 门店成本录入，指令41） */
 .form-row { display: flex; gap: 14px; flex-wrap: wrap; }
 .form-row .field { flex: 1 1 160px; }
-.field input::placeholder { color: var(--faint); font-weight: 600; }
+.field input::placeholder { color: var(--faint); font-weight: 400; }
 /* 表格单元格内的紧凑输入（生效起始月行内编辑，指令42） */
 .inline-input {
   width: 104px;
@@ -283,7 +292,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 14.5px;
+  font-size: 14px;
   background: var(--input-bg);
   color: var(--text);
 }
@@ -298,7 +307,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
 }
-.error { color: var(--error); margin: 10px 0; font-size: 14.5px; }
+.error { color: var(--error); margin: 10px 0; font-size: 14px; }
 .notice {
   background: var(--notice-bg);
   border: 1px solid var(--gold-dim);
@@ -306,7 +315,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 12px;
   padding: 14px 18px;
   margin-bottom: 20px;
-  font-size: 14.5px;
+  font-size: 14px;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 /* ---------- 总览未报销超期提醒条（指令55-3）：可点直达报销未报销筛选 ---------- */
@@ -321,7 +330,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 12px;
   padding: 14px 18px;
   margin-bottom: 20px;
-  font-size: 15px;
+  font-size: 14px;
   text-decoration: none;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
@@ -344,7 +353,7 @@ ol.steps li, ul.plain li { margin-bottom: 7px; }
   display: inline-block;
   border-radius: 999px;
   padding: 2px 11px;
-  font-size: 12.5px;
+  font-size: 13px;
   background: var(--card-hover);
   border: 1px solid var(--border);
   color: var(--muted);
@@ -379,10 +388,10 @@ footer.site-footer {
   font-size: 14px;
   color: var(--text);
 }
-.access-toggle input { width: 19px; height: 19px; accent-color: var(--gold); cursor: pointer; flex: none; }
+.access-toggle input { width: 20px; height: 20px; accent-color: var(--gold); cursor: pointer; flex: none; }
 .access-toggle input:disabled { cursor: not-allowed; }
 .access-toggle-off { color: var(--faint); cursor: not-allowed; }
-.access-msg { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.access-msg { font-size: 13px; color: var(--muted); margin-top: 6px; }
 .form-error { font-size: 13px; color: var(--negative); margin-top: 4px; }
 
 /* ---------- 登录页（品牌化 + 入场动画，指令35） ---------- */
@@ -409,7 +418,7 @@ footer.site-footer {
     linear-gradient(rgba(128, 140, 165, 0.09) 1px, transparent 1px),
     linear-gradient(90deg, rgba(128, 140, 165, 0.09) 1px, transparent 1px);
   background-size: 132px 132px, 34px 34px, 34px 34px;
-  background-position: 17px 9px, 0 0, 0 0;
+  background-position: 16px 9px, 0 0, 0 0;
   -webkit-mask-image: radial-gradient(ellipse 92% 72% at 50% 38%, black 26%, transparent 78%);
   mask-image: radial-gradient(ellipse 92% 72% at 50% 38%, black 26%, transparent 78%);
 }
@@ -446,7 +455,7 @@ footer.site-footer {
   opacity: 0.92;
   font-size: 16px;
   letter-spacing: 0.08em;
-  margin-top: 15px;
+  margin-top: 14px;
   margin-left: 5px;
   animation: fadeUp 0.85s 0.18s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
 }
@@ -577,7 +586,7 @@ footer.site-footer {
   .tech-dot { opacity: 0.55; }
 }
 @media (max-width: 480px) {
-  .login-brand-slogan { font-size: 19px; letter-spacing: 3px; margin-left: 3px; }
+  .login-brand-slogan { font-size: 20px; letter-spacing: 3px; margin-left: 3px; }
 }
 .login-brand-en {
   color: var(--faint);
@@ -617,7 +626,7 @@ footer.site-footer {
   padding: 34px 34px 30px;
   animation: fadeUp 0.7s 0.58s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
 }
-.login-title { font-size: 24px; }
+.login-title { font-size: 28px; }
 
 /* ---------- 响应式 · 左栏收成抽屉（≤900px 汉堡） ---------- */
 @media (max-width: 900px) {
@@ -625,9 +634,11 @@ footer.site-footer {
     display: flex;
     align-items: center;
     gap: 10px;
-    position: sticky;
+    position: fixed;
     top: 0;
-    z-index: 80;
+    left: 0;
+    right: 0;
+    z-index: 100;
     min-height: var(--nav-mobile-h);
     padding: 4px 12px;
     background: var(--card);
@@ -651,7 +662,7 @@ footer.site-footer {
     border: 1px solid var(--border);
     border-radius: 10px;
     color: var(--text);
-    font-size: 19px;
+    font-size: 20px;
     line-height: 1;
     cursor: pointer;
     flex: none;
@@ -667,14 +678,31 @@ footer.site-footer {
     z-index: 60;
     background: rgba(15, 23, 42, 0.45);
   }
+  .nav-toggle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .nav-icon-close { display: none; }
+  .nav-toggle:checked ~ .nav-mobile-bar .nav-icon-open { display: none; }
+  .nav-toggle:checked ~ .nav-mobile-bar .nav-icon-close { display: inline; }
+  .nav-toggle:checked ~ .nav-backdrop { display: block; }
+  .nav-toggle:checked ~ .sidebar {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
   .sidebar {
     top: var(--nav-mobile-h);
     width: min(280px, 86vw);
     transform: translateX(-105%);
     transition: transform 0.2s ease;
     z-index: 70;
+    pointer-events: none;
   }
-  .sidebar.is-open { transform: translateX(0); }
+  .sidebar.is-open { transform: translateX(0); pointer-events: auto; }
   .sidebar {
     --nav-item-min: 2.75rem;
     --nav-fs: 1rem;
@@ -683,6 +711,7 @@ footer.site-footer {
   }
   .app-main,
   body:has(.app-shell) .site-footer { margin-left: 0; }
+  .app-main { padding-top: var(--nav-mobile-h); }
   .demo-bar { padding: 12px 16px; }
   .demo-note { font-size: 14px; }
 }
@@ -708,7 +737,7 @@ footer.site-footer {
   h1.page-title { font-size: 24px; }
   .section-title { font-size: 20px; margin: 40px 0 16px; }
   .container { padding: 20px 18px 56px; }
-  .biz-name { font-size: 25px; }
+  .biz-name { font-size: 24px; }
   .biz-card { padding: 26px 24px 24px; }
   .form-row { flex-direction: column; gap: 0; }
   .form-row .field { flex: 1 1 auto; width: 100%; }
@@ -915,7 +944,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   gap: 20px;
   padding: 10px 0;
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 14px;
   min-height: 44px;
 }
 .drill > summary::-webkit-details-marker { display: none; }
@@ -950,7 +979,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
 @media (max-width: 720px) { .skel-row { grid-template-columns: 1fr; } }
 
 /* ---------- 手册净化声明条（指令171） ---------- */
-.help-notice { margin: 14px 0 6px; padding: 12px 16px; border: 1px solid var(--primary); border-radius: 12px; color: var(--text); background: rgba(37, 99, 235, 0.08); font-size: 14.5px; line-height: 1.6; }
+.help-notice { margin: 14px 0 6px; padding: 12px 16px; border: 1px solid var(--primary); border-radius: 12px; color: var(--text); background: rgba(37, 99, 235, 0.08); font-size: 14px; line-height: 1.6; }
 
 /* 工资页比例：只改这一组变量，卡片内边距、块间距和字阶跟着走。壳和其他页不读这些变量。 */
 .salary-page {
@@ -1165,7 +1194,7 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   --ov-block-gap: 1.75rem;
   --ov-sight-min: 9.5rem;
   --ov-note: 13px;
-  --ov-title: 20px;
+  --ov-title: 28px;
   --ov-card-pad: 0.85rem 0.9rem;
   --ov-card-value: 28px;
   --ov-card-label: 13px;
@@ -1261,6 +1290,12 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   font-weight: 600;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.overview-page .ov-unit {
+  margin-left: 0.2rem;
+  font-size: 14px;
+  font-weight: 500;
 }
 .overview-page .ov-metric-sub,
 .overview-page .ov-empty {
@@ -1575,12 +1610,32 @@ table.report tr.row-selected td { background: var(--notice-bg); }
     --ov-cols: 2;
     --ov-card-value: 24px;
     --ov-chart-h: 7.5rem;
-    --ov-title: 20px;
+    --ov-title: 24px;
     --ov-block-gap: 1.25rem;
   }
   .overview-page .ov-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .overview-page .ov-metric-value { font-size: 20px; }
+  .overview-page .ov-unit { font-size: 12px; }
+  .status-page table.report,
+  .status-page table.report thead,
+  .status-page table.report tbody,
+  .status-page table.report tr,
+  .status-page table.report th,
+  .status-page table.report td {
+    display: block;
+    width: auto;
+    height: auto;
+    white-space: normal;
+    text-align: left;
+  }
+  .status-page table.report thead { display: none; }
+  .status-page table.report tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .status-page table.report td { border: 0; padding: 2px 0; }
   .overview-page .ov-charts,
   .overview-page .ov-split,
   .overview-page .ov-rank { grid-template-columns: 1fr; }

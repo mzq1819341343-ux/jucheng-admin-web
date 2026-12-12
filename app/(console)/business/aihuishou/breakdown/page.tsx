@@ -38,28 +38,51 @@ export default async function NetBreakdownPage() {
     pinFirst: ["wanda", "friendship"],
   });
 
-  const storeRow = (month: string) =>
-    sumOperatingStoreProfit(storeMetrics.rows, month, stores.map((store) => store.id));
+  const storeIds = stores.map((store) => store.id);
+  const monthRows = op
+    ? storeMetrics.rows.filter((row) => row.month === op.month && storeIds.includes(row.scope))
+    : [];
+  const storeKnown = monthRows.length > 0 && monthRows.every((row) => typeof row.profit === "number");
+  const storeProfit = op && storeKnown ? sumOperatingStoreProfit(storeMetrics.rows, op.month, storeIds) : null;
+  const wageKnown = op?.wageCost != null;
 
-  type Step = { label: string; note?: string; delta: number | null; cumulative: number; kind: "start" | "delta" | "total" | "final"; pending?: boolean };
+  type Step = { label: string; note?: string; delta: number | null; cumulative: number; kind: "start" | "delta" | "total" | "final"; pending?: boolean; pendingText?: string };
   let steps: Step[] = [];
   if (op && op.profit !== null && op.baseNetProfit !== null && op.companyNetProfit !== null) {
-    const storeProfit = storeRow(op.month);
-    const doorProfit = op.profit - storeProfit;
-    const wage = op.wageCost ?? 0;
-    const residual = storeProfit - wage - op.baseNetProfit;
-    const afterWage = storeProfit - wage;
+    const doorProfit = storeProfit == null ? null : op.profit - storeProfit;
+    const wage = wageKnown ? op.wageCost ?? null : null;
+    const residual = storeProfit == null || wage == null ? null : storeProfit - wage - op.baseNetProfit;
+    const afterWage = storeProfit == null || wage == null ? null : storeProfit - wage;
     steps = [
-      // 指令52-4：营收段占位（灰段）——营收接入后瀑布自营收起算，当前自当月分润起算，不编营收数。
-      { label: "营收（待接入）", note: "营收数据接入后自营收起算；当前自当月分润起算", delta: null, cumulative: op.profit, kind: "start", pending: true },
-      { label: "当月分润（到店 + 上门）", delta: null, cumulative: op.profit, kind: "start" },
-      { label: "减：上门分润", note: "上门不计入到店净利；到店合计含全部门店", delta: -doorProfit, cumulative: storeProfit, kind: "delta" },
-      { label: "减：工资实发", note: "当月工资汇总，按口径计入净利", delta: -wage, cumulative: afterWage, kind: "delta" },
-      { label: "减：已知扣款与其余口径差额", note: "对账已知扣款等，现有字段无法再拆，差额单列", delta: -residual, cumulative: op.baseNetProfit, kind: "delta" },
-      { label: "净利暂定（扣门店成本前）", delta: null, cumulative: op.baseNetProfit, kind: "total" },
-      { label: "减：门店成本", note: "房租 / 物业等已录入成本", delta: -op.storeCosts, cumulative: op.storeNetProfit ?? op.baseNetProfit - op.storeCosts, kind: "delta" },
-      { label: "减：报销花费（公司级）", note: `未报销 ${money2(op.expenseUnreimbursed)} 元亦计入已发生`, delta: -op.expenseTotal, cumulative: op.companyNetProfit, kind: "delta" },
-      { label: "公司口径净利", delta: null, cumulative: op.companyNetProfit, kind: "final" },
+      { label: "当月分润", delta: null, cumulative: op.profit, kind: "start" },
+      {
+        label: "减：上门分润",
+        delta: doorProfit == null ? null : -doorProfit,
+        cumulative: storeProfit ?? op.profit,
+        kind: "delta",
+        pending: storeProfit == null,
+        pendingText: "待核算",
+      },
+      {
+        label: "减：工资",
+        delta: wage == null ? null : -wage,
+        cumulative: afterWage ?? op.profit,
+        kind: "delta",
+        pending: wage == null,
+        pendingText: "待核算",
+      },
+      {
+        label: "减：其余差额",
+        delta: residual == null ? null : -residual,
+        cumulative: op.baseNetProfit,
+        kind: "delta",
+        pending: residual == null,
+        pendingText: "待核算",
+      },
+      { label: "扣成本前净利", delta: null, cumulative: op.baseNetProfit, kind: "total" },
+      { label: "减：门店成本", delta: -op.storeCosts, cumulative: op.storeNetProfit ?? op.baseNetProfit - op.storeCosts, kind: "delta" },
+      { label: "减：报销", delta: -op.expenseTotal, cumulative: op.companyNetProfit, kind: "delta" },
+      { label: "公司净利", delta: null, cumulative: op.companyNetProfit, kind: "final" },
     ];
   }
 
@@ -72,17 +95,8 @@ export default async function NetBreakdownPage() {
   return (
     <>
       <main className="container">
-        <div className="eyebrow">
-          <span className="en">AIHUISHOU · NET BREAKDOWN</span>
-          <span className="eyebrow-cn">业务板块 · 爱回收</span>
-        </div>
         <h1 className="page-title">净利构成</h1>
-        <p className="page-desc">
-          {op
-            ? `最新完整口径月份 ${op.month} 的分项链条：从当月分润一步步扣到公司口径净利。`
-            : "暂无完整口径月份，待净利暂定补齐后出图。"}
-          数字与仪表盘、报表同一核算来源，不另算。
-        </p>
+        <p className="page-desc">{op ? op.month : "暂无完整月份"}</p>
 
         {steps.length > 0 ? (
           <div className="card">
@@ -112,7 +126,7 @@ export default async function NetBreakdownPage() {
                       </span>
                       <strong style={{ fontVariantNumeric: "tabular-nums" }}>
                         {s.pending ? (
-                          "—（待接入）"
+                          s.pendingText ?? "—"
                         ) : (
                           <>
                             {s.delta !== null ? `−${money2(Math.abs(s.delta))} 元 · ` : ""}
@@ -149,11 +163,7 @@ export default async function NetBreakdownPage() {
                 );
               })}
             </div>
-            <p className="page-desc" style={{ marginTop: 16, marginBottom: 0 }}>
-              口径：净利暂定为到店口径（已扣工资分摊与已知扣款），上门分润不计入；门店成本与报销花费在此页继续向下扣减，
-              得到与仪表盘一致的公司口径净利。瀑布首段「营收（待接入）」为灰色占位段：营收数据接入后瀑布自营收起算，当前自当月分润起算，不编营收数字。
-              其余月份净利口径未补齐，暂不出图，不估算。
-            </p>
+            <p className="page-desc" style={{ marginTop: 16, marginBottom: 0 }}>缺门店或工资时显示待核算，不按 0 计算。</p>
           </div>
         ) : (
           <div className="card">

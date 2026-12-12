@@ -80,8 +80,8 @@ describe("salary page tier form", () => {
     assert.match(page, /<summary>录入与导入<\/summary>/);
     assert.equal(page.includes("<details open"), false);
     assert.equal(page.includes("SalaryRuleCard"), false);
-    assert.match(board, /<button type="button" className="btn btn-ghost" disabled>\s*下载工资表\s*<\/button>/);
-    assert.match(board, /<button type="button" className="btn btn-ghost" disabled>\s*录入模板\s*<\/button>/);
+    assert.equal(board.includes("下载工资表"), false);
+    assert.equal(board.includes("录入模板"), false);
     assert.equal(board.includes("createObjectURL"), false);
     assert.equal(board.includes("download="), false);
     assert.equal(board.includes("salary-realtime-export"), false);

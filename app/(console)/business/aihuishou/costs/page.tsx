@@ -159,7 +159,7 @@ function CostTables({ costs, months, stores }: { costs: StoreCost[]; months: str
         const total = rows.reduce((s, c) => s + c.amount, 0);
         return (
           <div key={m} style={{ marginBottom: 22 }}>
-            <h3 style={{ margin: "0 0 10px", fontSize: 17 }}>
+            <h3 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 600 }}>
               {m}（合计 {money2(total)} 元）
             </h3>
             <div className="table-wrap">

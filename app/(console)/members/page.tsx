@@ -35,7 +35,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
     ),
     can: (
       <>
-        被授权板块的运营数据：单量、分润、上门、单均（<span className="en">v_ops_metrics</span> 口径）。
+        被授权板块的单量、分润、上门和单均。
       </>
     ),
     cannot: "工资成本、净利等敏感数据不可见（数据层隔离）；未授权板块不可进；成员列表不可见。",
@@ -143,7 +143,7 @@ export default async function MembersPage() {
                         <MemberRoleSelect userId={m.id} role={m.role} demo self={false} />
                       </td>
                       <td>
-                        <span className="en">{m.store_scope}</span>
+                        {m.store_scope === "all" ? "全部门店" : m.store_scope}
                       </td>
                       <td className="access-cell">
                         <BusinessAccessToggles
@@ -169,20 +169,7 @@ export default async function MembersPage() {
                 ? "暂无成员记录。"
                 : "暂无成员记录：按下方步骤建号后在此列示。"}
             </p>
-            <ol className="steps">
-              <li>
-                <span className="en">Supabase</span> 控制台 → <span className="en">Authentication</span> →{" "}
-                <span className="en">Users</span>，用成员邮箱建号或发邀请。
-              </li>
-              <li>
-                首次登录自动生成 <span className="en">profiles</span>（默认 <span className="en">staff</span>）。
-              </li>
-              <li>
-                成员出现在本页后，直接改角色，并勾选业务板块。
-              </li>
-              <li>回本页为成员勾选业务板块授权（勾选即保存）。</li>
-              <li>成员重新登录后按新角色与授权显示。</li>
-            </ol>
+            <p className="page-desc">成员登录后会出现在这里，可直接改角色和业务授权。</p>
           </div>
         ) : (
           <div className="card table-wrap">
@@ -192,8 +179,7 @@ export default async function MembersPage() {
                   <th>显示名</th>
                   <th>角色</th>
                   <th>门店范围</th>
-                  <th className="access-cell">业务授权（勾选）</th>
-                  <th>用户 ID</th>
+                  <th className="access-cell">业务授权</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,9 +189,7 @@ export default async function MembersPage() {
                     <td>
                       <MemberRoleSelect userId={m.id} role={m.role} demo={user.demo} self={m.id === user.id} />
                     </td>
-                    <td>
-                      <span className="en">{m.store_scope}</span>
-                    </td>
+                    <td>{m.store_scope === "all" ? "全部门店" : m.store_scope}</td>
                     <td className="access-cell">
                       {m.role === "owner" ? (
                         <span className="demo-note">老板：全部板块（不受勾选限制）</span>
@@ -218,7 +202,6 @@ export default async function MembersPage() {
                         />
                       )}
                     </td>
-                    <td>{m.id}</td>
                   </tr>
                 ))}
               </tbody>

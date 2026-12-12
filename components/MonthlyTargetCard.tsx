@@ -37,7 +37,7 @@ export default function MonthlyTargetCard({
 }) {
   const [targets, setTargets] = useState<SiteTarget[]>(initialTargets);
   const [formOpen, setFormOpen] = useState(false);
-  const [month, setMonth] = useState(actuals[actuals.length - 1]?.month ?? "");
+  const [month, setMonth] = useState(shanghaiYearMonth());
   const [metric, setMetric] = useState<SiteTargetMetric>("profit");
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState<string | null>(null);

@@ -18,6 +18,7 @@ import {
   type ExpenseMonthlyAgg,
 } from "@/lib/data";
 import { isOverdueUnreimbursed } from "@/lib/expenses";
+import { shanghaiYearMonth } from "@/lib/salary-realtime";
 import { money, money2, int } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +64,7 @@ export default async function ExpensesPage({
 
   if (isPartner) {
     const agg = await getExpenseMonthlyAgg(user);
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    const currentMonth = shanghaiYearMonth();
     const latestMonth = agg[0]?.month ?? currentMonth;
     return (
       <>
@@ -118,7 +119,7 @@ export default async function ExpensesPage({
 
   const claims = await getExpenseClaims(user);
   const agg = aggregateExpenseClaims(claims);
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = shanghaiYearMonth();
   const latestMonth = agg[0]?.month ?? currentMonth;
   const isStaff = user.role === "staff";
   // 指令53 D7：顶栏超期笔数——按当前角色可见范围（老板全部 / 店员自己）统计，与行内徽标同判定。

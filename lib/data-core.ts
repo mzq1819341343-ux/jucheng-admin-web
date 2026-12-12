@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { createClient as createServerSupabase, isSupabaseConfigured} from "./supabase/server";
 import { isDemoAllowed } from "./demo";
 import { FALLBACK_BUSINESSES, type BusinessDef } from "./businesses";
+import { formatBeijingMinute } from "./daily-person-store-sales";
 import { readAuthHint } from "./request-auth";
 
 export type { BusinessDef };
@@ -255,7 +256,7 @@ avg_profit: r.avg_profit,
 export async function getMetrics(
 scope: Scope,
 role: Role
-): Promise<{ rows: MetricRow[]; fromDb: boolean}> {
+): Promise<{ rows: MetricRow[]; fromDb: boolean; unavailable?: boolean}> {
 if (isSupabaseConfigured()) {
 try {
 const supabase = await createServerSupabase();
@@ -265,11 +266,12 @@ const { data, error} = await supabase
 .select("*")
 .eq("scope", scope)
 .order("month", { ascending: true});
-if (!error && data && data.length > 0) {
+if (!error && data) {
 return { rows: data as MetricRow[], fromDb: true};
 }
+return { rows: [], fromDb: false, unavailable: true};
 } catch {
-// 用兜底数据
+return { rows: [], fromDb: false, unavailable: true};
 }
 }
 const rows = scope === "combined"? FALLBACK_COMBINED: FALLBACK_STORES.filter((r) => r.scope === scope);
@@ -279,7 +281,7 @@ return { rows: role === "staff"? stripSensitive(rows): rows, fromDb: false};
 /** 除公司合计外的各店月度行。新店的 scope 会一起回来，不在这里写死店名。 */
 export async function getStoreMetrics(
   role: Role
-): Promise<{ rows: MetricRow[]; fromDb: boolean }> {
+): Promise<{ rows: MetricRow[]; fromDb: boolean; unavailable?: boolean }> {
   if (isSupabaseConfigured()) {
     try {
       const supabase = await createServerSupabase();
@@ -289,11 +291,12 @@ export async function getStoreMetrics(
         .select("*")
         .neq("scope", "combined")
         .order("month", { ascending: true });
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return { rows: data as MetricRow[], fromDb: true };
       }
+      return { rows: [], fromDb: false, unavailable: true };
     } catch {
-      // 用兜底数据
+      return { rows: [], fromDb: false, unavailable: true };
     }
   }
   return { rows: role === "staff" ? stripSensitive(FALLBACK_STORES) : FALLBACK_STORES, fromDb: false };
@@ -438,8 +441,10 @@ if (!fromDb && !(user?.demo)) {
   return { lastSuccessAt: null, needLogin: false, hasLogs: false };
 }
 const success = logs.find((l) => l.status === "success");
+const rawSuccess = success ? String(success.created_at) : null;
+const beijing = rawSuccess ? formatBeijingMinute(rawSuccess) : null;
 return {
-  lastSuccessAt: success ? String(success.created_at).replace("T", " ").slice(0, 16) : null,
+  lastSuccessAt: beijing ?? (rawSuccess && !rawSuccess.includes("T") ? rawSuccess.slice(0, 16) : null),
   needLogin: logs[0]?.status === "need_user_login",
   hasLogs: logs.length > 0,
 };

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { KpiValue } from "@/components/KpiCard";
 import { SectionSkeleton } from "@/components/PageSkeleton";
 import { getCurrentUser, getMetrics, getStoreMetrics, canSeeSensitive, getStoreCosts, getExpenseOperatingInput, storeCostsTotalForMonth, describeMonthCosts, getSiteTargets, getStores, realMode, type SiteTargetMetric } from "@/lib/data";
@@ -26,29 +27,30 @@ import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
 import { readDailyYearsForOwner } from "@/lib/daily-person-store-sales";
 import { shanghaiYearMonth } from "@/lib/salary-realtime";
 import { STORE_LABEL } from "@/lib/stores";
-import { listOperatingStores } from "@/lib/store-catalog";
+import { isExcludedStore, listOperatingStores } from "@/lib/store-catalog";
 
 export const dynamic = "force-dynamic";
 
-export default function AihuishouReportPage() {
+export default function AihuishouReportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; year?: string }>;
+}) {
   return (
     <main className="container">
-      <div className="eyebrow">
-        <span className="en">AIHUISHOU · REPORTS</span>
-        <span className="eyebrow-cn">业务板块 · 爱回收</span>
-      </div>
       <h1 className="page-title">爱回收报表</h1>
-      <p className="page-desc">
-        数据来源：爱回收月度汇总。覆盖月份随已入库数据变化，不写死年份。
-      </p>
       <Suspense fallback={<SectionSkeleton />}>
-        <ReportsBody />
+        <ReportsBody searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function ReportsBody() {
+async function ReportsBody({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; year?: string }>;
+}) {
   const user = await getCurrentUser();
   const sensitive = canSeeSensitive(user.role);
   // 指令133 A2 瀑布：六路取数互相独立（只依赖 user / sensitive），由串行 6 层改 Promise.all 一层；
@@ -82,7 +84,8 @@ async function ReportsBody() {
   const totalExpense = operating.months.reduce((s, m) => s + m.expenseTotal, 0);
   const compareMetricMonths = [...new Set(storeMetrics.rows.map((row) => row.month))].sort();
   const realOwner = user.role === "owner" && realMode(user);
-  const calendarYear = shanghaiYearMonth().slice(0, 4);
+  const calendarMonth = shanghaiYearMonth();
+  const calendarYear = calendarMonth.slice(0, 4);
   const dailyYearRead = realOwner ? await readDailyYearsForOwner({ role: user.role }) : null;
   const compareYearsInData = compareYears({
     metricMonths: compareMetricMonths,
@@ -90,7 +93,16 @@ async function ReportsBody() {
     costMonths: costs.map((cost) => cost.month),
     calendarYear,
   });
-  const compareGaps = monthsNeedingDailyRead(compareMetricMonths, compareYearsInData);
+  const rosterIds = (dbStores.length > 0 ? dbStores : [
+    { id: "wanda", name: STORE_LABEL.wanda },
+    { id: "friendship", name: STORE_LABEL.friendship },
+  ]).map((store) => store.id);
+  const knownIds = [...new Set([...rosterIds, ...storeMetrics.rows.map((row) => row.scope)])].filter((id) => !isExcludedStore(id));
+  const storeMonths = knownIds.map((id) => storeMetrics.rows.filter((row) => row.scope === id).map((row) => row.month));
+  const compareGaps = monthsNeedingDailyRead(compareMetricMonths, compareYearsInData, {
+    storeMonths,
+    throughMonth: calendarMonth,
+  });
   const compareDaily = await loadGapDaily({
     role: realOwner ? user.role : null,
     months: compareGaps,
@@ -108,20 +120,24 @@ async function ReportsBody() {
   const compareDailyMonths = compareGaps.filter((month) =>
     dailyMonthHasSales(compareDaily[month], compareStores.map((store) => store.name)),
   );
-  const dailyPhrase = formatDailyMonthPhrase(compareDailyMonths);
-  const compareMonths = compareYearsInData.flatMap((year) => monthsOfYear(year));
+  const params = await searchParams;
+  const focusMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : null;
+  const selectedYear = params.year && compareYearsInData.includes(params.year)
+    ? params.year
+    : focusMonth && compareYearsInData.includes(focusMonth.slice(0, 4))
+      ? focusMonth.slice(0, 4)
+      : compareYearsInData[compareYearsInData.length - 1] ?? calendarYear;
+  const compareMonths = monthsOfYear(selectedYear);
   const compareBoards = compareStores.map((store) => ({
     store,
-    cells: compareYearsInData.flatMap((year) =>
-      assembleStoreYear({
-        scope: store.id,
-        storeName: store.name,
-        metrics: storeMetrics.rows.filter((row) => row.scope === store.id),
-        storeCosts: costs,
-        year,
-        daily: compareDaily,
-      }),
-    ),
+    cells: assembleStoreYear({
+      scope: store.id,
+      storeName: store.name,
+      metrics: storeMetrics.rows.filter((row) => row.scope === store.id),
+      storeCosts: costs,
+      year: selectedYear,
+      daily: compareDaily,
+    }),
   }));
   const compareUnavailable = compareUnavailableText(user);
   // 目标达成复盘仍只读 site_targets（全站月目标）。总览人×店×月目标在
@@ -203,11 +219,7 @@ async function ReportsBody() {
             </tbody>
           </table>
         </div>
-        {sensitive ? (
-          <p className="page-desc" style={{ marginTop: 12 }}>
-            净利暂定仅最新月为完整口径（扣工资分摊、已知扣款、门店成本、报销花费），其余月份待补齐后出数。
-          </p>
-        ) : null}
+        {storeMetrics.unavailable ? <p className="page-desc">门店月度数据暂时读不到。</p> : null}
 
         {sensitive ? (
           <>
@@ -238,12 +250,6 @@ async function ReportsBody() {
                 </tbody>
               </table>
             </div>
-            <p className="page-desc" style={{ marginTop: 12 }}>
-              复盘读 site_targets（全站月目标：分润、净利、单量）。
-              总览的人×店×月回收与配件销售目标在 monthly_sales_targets，两处不是同一张表。
-              未设全站月目标的月份标「未设定」。
-              公司口径净利仅完整口径月份出数，缺完整口径的月份实际与达成率标「待核算」，不估算冒数。
-            </p>
             <h2 className="section-title">全站月目标</h2>
             <MonthlyTargetCard
               initialTargets={siteTargets}
@@ -261,14 +267,29 @@ async function ReportsBody() {
           </>
         ) : null}
 
-        <h2 className="section-title">多店对比（按月，到店口径）</h2>
+        {compareYearsInData.length > 1 ? (
+          <div className="compare-filter" role="navigation" aria-label="年份">
+            <span className="compare-filter-label">年份</span>
+            {compareYearsInData.map((year) => (
+              <Link
+                key={year}
+                href={focusMonth && focusMonth.startsWith(year) ? `/business/aihuishou/reports?month=${focusMonth}` : `/business/aihuishou/reports?year=${year}`}
+                className={`chip${year === selectedYear ? " chip-active" : ""}`}
+                aria-current={year === selectedYear ? "page" : undefined}
+              >
+                {year}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+        <h2 className="section-title">多店对比</h2>
         <div className="card table-wrap">
           <table className="report">
             <thead>
               <tr>
                 <th rowSpan={2}>月份</th>
                 {compareBoards.map((board) => (
-                  <th key={board.store.id} colSpan={sensitive ? 5 : 2}>
+                  <th key={board.store.id} colSpan={sensitive ? 4 : 1}>
                     {board.store.name}
                   </th>
                 ))}
@@ -281,7 +302,7 @@ async function ReportsBody() {
             </thead>
             <tbody>
               {compareMonths.map((month) => (
-                <tr key={month}>
+                <tr key={month} id={`m-${month}`} className={month === focusMonth ? "row-selected" : undefined}>
                   <td>{month}</td>
                   {compareBoards.map((board) => (
                     <ReportStoreCells
@@ -307,24 +328,13 @@ async function ReportsBody() {
             </tbody>
           </table>
         </div>
-        <p className="page-desc" style={{ marginTop: 12 }}>
-          {sensitive
-            ? `单店净利暂定 = 该店净利暂定（到店口径，已扣该店工资分摊与已知扣款）− 该店当月门店成本；${completePhrase}，其余月份显示「—」，不估算。`
-            : ""}
-          报销为公司级花费，不摊入单店对比（公司口径见上方汇总）。营收暂无数据源（订单金额大面积缺失），整列显示「—」，不以分润冒充。
-          有数据的门店都会出现在这张表里，口径与「多店对比」页相同。
-          {dailyPhrase ? `${dailyPhrase}的销售数是门店回收按日合计，不含石河子-聚成云上门组。` : "没有月度分润的月份，销售数是门店回收按日合计，不含石河子-聚成云上门组。"}
-          没有销售数的月份显示「暂无」，不把 0 当成业绩。
-        </p>
 
         {sensitive && sepNetAdjusted !== null ? (
           <>
             <h2 className="section-title">最新完整口径汇总（{completeMonth}）</h2>
             <section className="net-summary-card" aria-label={`${completeMonth} 扣门店成本后净利汇总`}>
               <div>
-                <div className="net-panel-label">
-                  <span className="en">NET AFTER STORE COSTS</span> · 扣门店成本后净利
-                </div>
+                <div className="net-panel-label">扣门店成本后净利</div>
                 <KpiValue
                   value={money(sepNetAdjusted)}
                   unit="元"
@@ -357,10 +367,6 @@ async function ReportsBody() {
                   <span>利润率（分润）（净利润 ÷ 当月分润）</span>
                   <strong>{sepOp?.profitMargin == null ? "—" : pct(sepOp?.profitMargin)}</strong>
                 </div>
-                <div className="net-line">
-                  <span>利润率（营收）（净利润 ÷ 当月营收）</span>
-                  <strong>{sepOp?.revenueMargin == null ? "—（营收口径待接入）" : pct(sepOp?.revenueMargin)}</strong>
-                </div>
               </div>
             </section>
 
@@ -368,20 +374,20 @@ async function ReportsBody() {
             <div className="card">
               <p style={{ marginTop: 0 }}>
                 <strong>年回报率：{operating.annual.returnRate === null ? "—" : pct(operating.annual.returnRate)}</strong>
-                （净利覆盖月份：{operating.annual.coverageMonths.join("、") || "—"}；年度净利润 {money2(operating.annual.annualNetProfit)} 元；
-                年度投入成本 {money2(operating.annual.investedCost)} 元 = 门店成本合计 {money2(operating.annual.storeCostsTotal)} 元
-                + 报销花费 {money2(operating.annual.expenseAllTotal)} 元（未报销 + 已报销全计）
-                + 工资实发合计 {money2(operating.annual.wageTotal)} 元；投入覆盖月份：{coverageRange(operating.annual.investedCoverageMonths)}。）
               </p>
-              <p>
-                近12个月：{operating.rolling12.label}，年回报率 {operating.rolling12.returnRate === null ? "—" : pct(operating.rolling12.returnRate)}
-                （净利覆盖月份：{operating.rolling12.coverageMonths.join("、") || "—"}；净利润 {money2(operating.rolling12.annualNetProfit)} 元；
-                投入成本 {money2(operating.rolling12.investedCost)} 元；投入覆盖月份：{coverageRange(operating.rolling12.investedCoverageMonths)}）。
-              </p>
-              <p className="page-desc" style={{ marginBottom: 0 }}>
-                年回报率 = 年度净利润 ÷ 年度投入（指令45 口径）；年度投入 = 门店成本合计（store_costs）+ 报销花费（expense_claims，未报销与已报销均计入已发生）+ 工资实发合计（monthly_metrics 工资汇总）。
-                年度净利润 = 已核算月份公司口径净利合计；分母为 0 或无已核算月份时显示「—」。
-              </p>
+              <p>近12个月 {operating.rolling12.returnRate === null ? "—" : pct(operating.rolling12.returnRate)}</p>
+              <details>
+                <summary>计算明细</summary>
+                <p>
+                  年度净利润 {money2(operating.annual.annualNetProfit)} 元，投入 {money2(operating.annual.investedCost)} 元
+                  （门店成本 {money2(operating.annual.storeCostsTotal)} 元，报销 {money2(operating.annual.expenseAllTotal)} 元，工资 {money2(operating.annual.wageTotal)} 元）。
+                  覆盖 {operating.annual.coverageMonths.join("、") || "—"}。投入月份 {coverageRange(operating.annual.investedCoverageMonths)}。
+                </p>
+                <p>
+                  近12个月净利润 {money2(operating.rolling12.annualNetProfit)} 元，投入 {money2(operating.rolling12.investedCost)} 元。
+                  覆盖 {operating.rolling12.coverageMonths.join("、") || "—"}。投入月份 {coverageRange(operating.rolling12.investedCoverageMonths)}。
+                </p>
+              </details>
             </div>
           </>
         ) : null}
@@ -414,13 +420,6 @@ async function ReportsBody() {
             </tbody>
           </table>
         </div>
-        <p className="page-desc" style={{ marginTop: 12 }}>
-          口径：上门单的门店标注只是业务员就近寄件点，不计入单店业绩；上表按已有经营数据的门店逐店合计。
-          {sensitive ? `净利暂定未扣房租水电等固定成本，${completePhrase}，其余月份留空不估算。` : ""}
-          {completeMonth && sepCostTotal > 0 && sepCostDesc
-            ? ` ${completeMonth} 已在「门店成本」录入 ${money2(sepCostTotal)} 元（${sepCostDesc.items}），爱回收仪表盘的净利暂定已扣除该金额；本表为扣除前口径。`
-            : ""}
-        </p>
     </>
   );
 }
@@ -428,8 +427,7 @@ async function ReportsBody() {
 function ReportStoreHead({ sensitive }: { sensitive: boolean }) {
   return (
     <>
-      <th>分润（元）</th>
-      <th>营收（元）</th>
+      <th>分润 / 回收（元）</th>
       {sensitive ? (
         <>
           <th>门店成本（元）</th>
@@ -453,17 +451,21 @@ function ReportStoreCells({
   const sales = cell ? formatCompareSales(cell.sales, "table", unavailable).text : "—";
   return (
     <>
-      <td>{sales}</td>
-      <td>—</td>
+      <td><Faint text={sales} /></td>
       {sensitive ? (
         <>
-          <td>{cell?.storeCosts == null ? "—" : money2(cell.storeCosts)}</td>
-          <td>{cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)}</td>
-          <td>{cell?.profitMargin == null ? "—" : pct(cell.profitMargin)}</td>
+          <td><Faint text={cell?.storeCosts == null ? "—" : money2(cell.storeCosts)} /></td>
+          <td><Faint text={cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)} /></td>
+          <td><Faint text={cell?.profitMargin == null ? "—" : pct(cell.profitMargin)} /></td>
         </>
       ) : null}
     </>
   );
+}
+
+function Faint({ text }: { text: string }) {
+  const faint = text === "—" || text === "暂无";
+  return <span className={faint ? "compare-faint" : undefined}>{text}</span>;
 }
 
 function ReportTotalCells({
@@ -471,19 +473,22 @@ function ReportTotalCells({
   costTotal,
   sensitive,
 }: {
-  salesTotal: number | null;
+  salesTotal: { profit: number | null; recycle: number | null };
   costTotal: number;
   sensitive: boolean;
 }) {
+  const lines = [
+    salesTotal.profit != null ? `分润 ${money2(salesTotal.profit)}` : null,
+    salesTotal.recycle != null ? `回收 ${money2(salesTotal.recycle)}` : null,
+  ].filter((line): line is string => line != null);
   return (
     <>
-      <td>{salesTotal == null ? "—" : money2(salesTotal)}</td>
-      <td>—</td>
+      <td>{lines.length === 0 ? <Faint text="—" /> : lines.map((line) => <span key={line} className="compare-total-split">{line}</span>)}</td>
       {sensitive ? (
         <>
           <td>{money2(costTotal)}</td>
-          <td>—</td>
-          <td>—</td>
+          <td><Faint text="—" /></td>
+          <td><Faint text="—" /></td>
         </>
       ) : null}
     </>

@@ -31,11 +31,17 @@ export default function MemberRoleSelect({
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  function note(text: string) {
+    setMsg(text);
+    window.setTimeout(() => setMsg(null), 3000);
+  }
+
   async function onChange(next: Role) {
     if (next === current || self || busy) return;
+    if (!window.confirm(`确定把角色改为${ROLE_LABEL[next]}？`)) return;
     if (demo || !isSupabaseConfigured()) {
       setCurrent(next);
-      setMsg("演示：角色只在本页切换，未落库");
+      note("演示：只在本页显示，未保存");
       return;
     }
     const prev = current;
@@ -43,12 +49,12 @@ export default function MemberRoleSelect({
     setBusy(true);
     setMsg(null);
     const supabase = await createBrowserSupabase();
-    const { error } = await supabase.from("profiles").update({ role: next }).eq("id", userId);
-    if (error) {
+    const { data, error } = await supabase.from("profiles").update({ role: next }).eq("id", userId).select("id");
+    if (error || !data || data.length < 1) {
       setCurrent(prev);
-      setMsg(`保存失败，已回滚：${error.message}`);
+      note(error ? "没有保存" : "没有改到这一行，请确认你是老板");
     } else {
-      setMsg("角色已保存，对方重新打开页面后生效");
+      note("角色已保存");
     }
     setBusy(false);
   }

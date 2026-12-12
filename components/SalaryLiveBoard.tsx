@@ -40,14 +40,6 @@ export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" })
             }}
           />
         </div>
-        <div className="salary-actions-row">
-          <button type="button" className="btn btn-ghost" disabled>
-            下载工资表
-          </button>
-          <button type="button" className="btn btn-ghost" disabled>
-            录入模板
-          </button>
-        </div>
       </div>
       <div className="salary-metrics-block">
         <h2 className="section-title">汇总</h2>

@@ -80,6 +80,16 @@ function monthLabel(ym: string) {
   return `${year}年${Number(month)}月`;
 }
 
+function metricAmount(text: string) {
+  if (!text.endsWith(" 元")) return text;
+  return (
+    <>
+      {text.slice(0, -2)}
+      <span className="ov-unit">元</span>
+    </>
+  );
+}
+
 function monthHref(month: string, denied?: string, store?: string) {
   const query = new URLSearchParams();
   query.set("month", month);
@@ -104,7 +114,7 @@ function MetricSlot({
   const body = (
     <>
       <div className="ov-metric-label">{label}</div>
-      <div className={kind === "num" ? "ov-metric-value" : "ov-empty"}>{text}</div>
+      <div className={kind === "num" ? "ov-metric-value" : "ov-empty"}>{metricAmount(text)}</div>
       {sub ? <div className="ov-metric-sub">{sub}</div> : null}
     </>
   );
@@ -303,12 +313,18 @@ async function OverviewContent({
   const scopedRows = storeFilter === "all" ? rows : metricsByScope.get(storeFilter) ?? [];
   const scopedRow = scopedRows.find((row) => row.month === selected);
   const recycle = typeof scopedRow?.profit === "number" ? scopedRow.profit : null;
+  const salesView = sales && sales.ok
+    ? presentDailySales(sales.detail, storeFilter === "all" ? null : storeName)
+    : null;
+  const hasDaily = Boolean(salesView && salesView.daily.length > 0);
+  const dailyRecycle = hasDaily && salesView ? salesView.recycleStoreTotal : null;
+  const dailyActual = dailyRecycle != null ? Number(dailyRecycle) : null;
   const achievement = recycleAchievement({
     targets: salesTargets.ok ? salesTargets.rows : [],
     employees,
     month: selected,
     storeId: storeFilter === "all" ? null : storeFilter,
-    actual: recycle,
+    actual: dailyActual != null && Number.isFinite(dailyActual) ? dailyActual : recycle,
     rosterKnown,
   });
   const achievementText = !achievement.rosterKnown
@@ -319,15 +335,10 @@ async function OverviewContent({
         ? "—"
         : `${achievement.rate.toFixed(1)}%`;
   const achievementSub = !achievement.rosterKnown
-    ? "在职口径不可见"
+    ? "在职名单不可见"
     : achievement.target === null
       ? "回收目标未设定"
-      : `${storeName ? `${storeName} · ` : ""}回收目标 ${money(achievement.target)} 元`;
-  const salesView = sales && sales.ok
-    ? presentDailySales(sales.detail, storeFilter === "all" ? null : storeName)
-    : null;
-  const hasDaily = Boolean(salesView && salesView.daily.length > 0);
-  const dailyRecycle = hasDaily && salesView ? salesView.recycleStoreTotal : null;
+      : `${storeName ? `${storeName} · ` : ""}目标 ${money(achievement.target)} 元`;
   const dailyOnline = hasDaily && salesView ? salesView.onlineTotal : null;
   const dailyNote = !realOwner
     ? user.demo
@@ -343,7 +354,7 @@ async function OverviewContent({
   const recyclePoints = hasDaily && salesView ? trendSeries(selected, salesView.daily, "recycle_store_amount") : [];
   const accessoryPoints = hasDaily && salesView ? trendSeries(selected, salesView.daily, "accessories_sales") : [];
   const hasRoster = Boolean(payroll && payroll.people.length > 0);
-  const reportsHref = `/business/aihuishou/reports?month=${selected}`;
+  const reportsHref = `/business/aihuishou/reports?month=${selected}#m-${selected}`;
   const salaryHref = hasRoster
     ? `/salary?month=${selected}#salary-people`
     : `/salary?month=${selected}`;
@@ -422,47 +433,6 @@ async function OverviewContent({
               <p className="page-desc ov-source">公司总览</p>
             )}
           </div>
-          {hasAihuishou ? (
-            <div className="ov-toolbar">
-              <span className="ov-query">查询月份 {monthLabel(selected)}</span>
-              <div className="ov-filter" role="group" aria-label="月份">
-                <span className="ov-filter-label">月份</span>
-                <Link href={monthHref(prevSelected, denied, storeFilter)} className="ov-month-btn">
-                  上一月
-                </Link>
-                <Link
-                  href={monthHref(calendarMonth, denied, storeFilter)}
-                  className="ov-month-btn"
-                  aria-current={selected === calendarMonth ? "page" : undefined}
-                >
-                  本月
-                </Link>
-                <Link href={monthHref(nextSelected, denied, storeFilter)} className="ov-month-btn">
-                  下一月
-                </Link>
-              </div>
-              <div className="ov-filter" role="group" aria-label="门店">
-                <span className="ov-filter-label">门店</span>
-                <Link
-                  href={monthHref(selected, denied, "all")}
-                  className="ov-month-btn"
-                  aria-current={storeFilter === "all" ? "page" : undefined}
-                >
-                  全部门店
-                </Link>
-                {storeOptions.map((store) => (
-                  <Link
-                    key={store.id}
-                    href={monthHref(selected, denied, store.id)}
-                    className="ov-month-btn"
-                    aria-current={storeFilter === store.id ? "page" : undefined}
-                  >
-                    {store.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ) : null}
         </header>
         {hasAihuishou ? (
           <div className="compare-filters ov-jump">
@@ -479,8 +449,9 @@ async function OverviewContent({
                 </Link>
               ))}
             </div>
-            <div className="compare-filter compare-month-filter" role="navigation" aria-label="选择月份">
-              <span className="compare-filter-label">月份</span>
+            <div className="compare-filter compare-month-filter" role="navigation" aria-label="月份">
+              <span className="ov-filter-label">月份</span>
+              <Link href={monthHref(prevSelected, denied, storeFilter)} className="ov-month-btn ov-arrow" aria-label="上一月">‹</Link>
               <div className="compare-month-chips">
                 <div className="compare-month-grid">
                   {yearMonths.map((month) => (
@@ -496,12 +467,33 @@ async function OverviewContent({
                   ))}
                 </div>
               </div>
+              <Link href={monthHref(nextSelected, denied, storeFilter)} className="ov-month-btn ov-arrow" aria-label="下一月">›</Link>
+            </div>
+            <div className="ov-filter" role="group" aria-label="门店">
+              <span className="ov-filter-label">门店</span>
+              <Link
+                href={monthHref(selected, denied, "all")}
+                className="ov-month-btn"
+                aria-current={storeFilter === "all" ? "page" : undefined}
+              >
+                全部门店
+              </Link>
+              {storeOptions.map((store) => (
+                <Link
+                  key={store.id}
+                  href={monthHref(selected, denied, store.id)}
+                  className="ov-month-btn"
+                  aria-current={storeFilter === store.id ? "page" : undefined}
+                >
+                  {store.name}
+                </Link>
+              ))}
             </div>
           </div>
         ) : null}
         {dailyWrittenAt ? (
           <div className="ov-marker">
-            <p className="page-desc">数据更新：按日数据最后写入 {dailyWrittenAt}</p>
+            <p className="page-desc">更新于 {dailyWrittenAt}</p>
           </div>
         ) : null}
 
@@ -604,7 +596,7 @@ async function OverviewContent({
                     points={recyclePoints}
                     tone="recycle"
                     label={`${monthLabel(selected)}门店回收按日曲线，空档不是 0`}
-                    note="空档表示当天没有记录，不是 0。曲线是门店回收，不含网单。"
+                    note="空档不是 0。"
                   />
                 ) : (
                   <EmptyPlot note={dailyNote} />
@@ -620,7 +612,7 @@ async function OverviewContent({
                     points={accessoryPoints}
                     tone="parts"
                     label={`${monthLabel(selected)}配件销售额按日曲线，空档不是 0`}
-                    note="空档表示当天没有记录，不是 0。按配件销售额，不是提成。"
+                    note="空档不是 0。"
                   />
                 ) : (
                   <EmptyPlot note={dailyNote} />
@@ -631,7 +623,7 @@ async function OverviewContent({
             <section className="ov-panel ov-rank-single" aria-label="门店回收排名">
               <div className="ov-panel-head">
                 <h2>门店回收排名</h2>
-                <span>按门店回收，不含网单</span>
+                <span>不含网单</span>
               </div>
               {hasDaily && salesView && salesView.storeRecycle.length > 0 ? (
                 <RankList rows={salesView.storeRecycle} />
@@ -643,7 +635,7 @@ async function OverviewContent({
               <section className="ov-panel" aria-label="员工回收排名">
                 <div className="ov-panel-head">
                   <h2>员工回收排名</h2>
-                  <span>门店回收 + 网单不含券</span>
+                  <span>含网单</span>
                 </div>
                 {hasDaily && salesView && salesView.personRecycle.length > 0 ? (
                   <RankList rows={salesView.personRecycle} />
@@ -654,7 +646,7 @@ async function OverviewContent({
               <section className="ov-panel" aria-label="员工配件销售额排名">
                 <div className="ov-panel-head">
                   <h2>员工配件销售额排名</h2>
-                  <span>按销售额，不是提成</span>
+                  <span>按销售额</span>
                 </div>
                 {hasDaily && salesView && salesView.personAccessories.length > 0 ? (
                   <RankList rows={salesView.personAccessories} />

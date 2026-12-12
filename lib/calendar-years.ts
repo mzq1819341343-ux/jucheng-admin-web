@@ -1,6 +1,6 @@
 /**
- * 可选年份：月度指标、按日实绩、门店成本里出现过的年，再并上上海时区的当前年。
- * 新的一年不必先有 monthly_metrics 才会出现。
+ * 可选年份：月度指标和按日实绩里出现过的年，再并上上海时区的当前年。
+ * 只预填了未来房租的年份不算。日历进入新年，或那一年有了实绩，年份会自己出现。
  */
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -9,6 +9,9 @@ export interface CompareYearSources {
   metricMonths?: readonly string[];
   /** YYYY-MM，或已经抽出的四位年份。 */
   dailyMonths?: readonly string[];
+  /**
+   * 门店成本里的月份。晚于当前年的是预填房租，不列入可选年。
+   */
   costMonths?: readonly string[];
   /** 上海时区的当前年。传入后一定并进可选年份。 */
   calendarYear?: string | null;
@@ -35,9 +38,14 @@ export function compareYears(input: readonly string[] | CompareYearSources, cale
   const sources = input as CompareYearSources;
   addYears(sources.metricMonths, years);
   addYears(sources.dailyMonths, years);
-  addYears(sources.costMonths, years);
   const year = sources.calendarYear ?? calendarYear ?? null;
   if (year && /^\d{4}$/.test(year)) years.add(year);
+  for (const value of sources.costMonths ?? []) {
+    const costYear = MONTH_RE.test(value) ? value.slice(0, 4) : /^\d{4}$/.test(value) ? value : null;
+    if (!costYear) continue;
+    if (year && costYear > year) continue;
+    years.add(costYear);
+  }
   return [...years].sort();
 }
 

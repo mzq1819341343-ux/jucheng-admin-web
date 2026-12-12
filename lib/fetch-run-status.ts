@@ -2,6 +2,7 @@
  * 数据状态页读 salary_fetch_runs 的最近几行，并判断抓取登录是否要重新认证。
  * 只读。不改表、不改约束、不写下发任务。
  */
+import { formatBeijingMinute } from "./daily-person-store-sales";
 import { isFetchRunsUnavailable } from "./fetch-jobs-api";
 
 const TABLE = "salary_fetch_runs";
@@ -60,7 +61,30 @@ function legText(value: unknown): string {
 export function rowNeedsReauth(row: Record<string, unknown>): boolean {
   const blob = [row.status, legText(row.old_machine), legText(row.accessories)].filter((part) => typeof part === "string").join(" ");
   if (REAUTH.test(blob)) return true;
-  return row.login === true && row.status === "failed";
+  if (row.login === true && (row.status === "failed" || row.status === "queued")) return true;
+  return false;
+}
+
+/** 最近一次成功抓取早于 48 小时时，返回停摆天数。还新鲜或时间读不懂时返回 null。 */
+export function stalenessDays(value: string | null, now: Date = new Date()): number | null {
+  if (!value) return null;
+  const date = timestampToDate(value);
+  if (!date) return null;
+  const age = now.getTime() - date.getTime();
+  if (age <= 48 * 60 * 60 * 1000) return null;
+  return Math.max(1, Math.floor(age / (24 * 60 * 60 * 1000)));
+}
+
+function timestampToDate(value: string): Date | null {
+  let iso = value.trim();
+  if (iso === "") return null;
+  if (!iso.includes("T")) iso = iso.replace(" ", "T");
+  iso = iso.replace(/(\.\d{3})\d+/, "$1");
+  iso = iso.replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+  iso = iso.replace(/([+-]\d{2})$/, "$1:00");
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/.test(iso)) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function asText(value: unknown): string | null {
@@ -74,11 +98,22 @@ export function interpretFetchRuns(rows: unknown[], logsNeedLogin: boolean): Fet
   const latest = records[0];
   const at = latest ? asText(latest.finished_at) ?? asText(latest.updated_at) ?? asText(latest.created_at) : null;
   const detail = latest ? asText(legText(latest.old_machine)) ?? asText(legText(latest.accessories)) : null;
+  let seenSuccess = false;
+  let needsReauth = logsNeedLogin;
+  if (!needsReauth) {
+    for (const row of records) {
+      if (!seenSuccess && rowNeedsReauth(row)) {
+        needsReauth = true;
+        break;
+      }
+      if (row.status === "success") seenSuccess = true;
+    }
+  }
   return {
-    needsReauth: logsNeedLogin || (latest ? rowNeedsReauth(latest) : false),
+    needsReauth,
     latestMonth: latest ? asText(latest.month) : null,
     latestStatus: latest ? asText(latest.status) : null,
-    latestAt: at ? at.replace("T", " ").slice(0, 16) : null,
+    latestAt: formatBeijingMinute(at) ?? null,
     detail,
     count: records.length,
   };

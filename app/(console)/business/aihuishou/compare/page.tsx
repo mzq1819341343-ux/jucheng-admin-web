@@ -7,9 +7,6 @@ import {
   compareYears,
   dailyMonthHasSales,
   formatCompareSales,
-  formatCompletePhrase,
-  formatDailyMonthPhrase,
-  formatMonthSpan,
   monthsNeedingDailyRead,
   monthsOfYear,
   selectCompareMonth,
@@ -20,7 +17,7 @@ import {
 import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
 import { readDailyYearsForOwner } from "@/lib/daily-person-store-sales";
 import { STORE_LABEL } from "@/lib/stores";
-import { listOperatingStores, type NamedStore } from "@/lib/store-catalog";
+import { isExcludedStore, listOperatingStores, type NamedStore } from "@/lib/store-catalog";
 import { money2, pct } from "@/lib/format";
 import { shanghaiYearMonth } from "@/lib/salary-realtime";
 
@@ -72,13 +69,8 @@ function StoreCard({
             negative={net !== null && net < 0}
           />
           <DetailLine label="利润率（分润）" text={cell?.profitMargin == null ? "—" : pct(cell.profitMargin)} />
-          <DetailLine label="利润率（营收）" text="—" />
         </div>
-      ) : (
-        <div className="net-panel-breakdown">
-          <DetailLine label="营收" text="—" />
-        </div>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -118,13 +110,20 @@ export default async function ComparePage({
   ]);
 
   const metricMonths = [...new Set(storeMetrics.rows.map((row) => row.month))].sort();
-  const calendarYear = shanghaiYearMonth().slice(0, 4);
+  const calendarMonth = shanghaiYearMonth();
+  const calendarYear = calendarMonth.slice(0, 4);
   const costMonths = costs.map((cost) => cost.month);
   const dailyYearRead = realOwner ? await readDailyYearsForOwner({ role: user.role }) : null;
   const dailyYears = dailyYearRead && dailyYearRead.ok ? dailyYearRead.years : [];
+  const knownIds = [...new Set([
+    ...(dbStores.length > 0 ? dbStores : FALLBACK_ROSTER).map((store) => store.id),
+    ...storeMetrics.rows.map((row) => row.scope),
+  ])].filter((id) => !isExcludedStore(id));
+  const storeMonths = knownIds.map((id) => storeMetrics.rows.filter((row) => row.scope === id).map((row) => row.month));
   const gaps = monthsNeedingDailyRead(
     metricMonths,
     compareYears({ metricMonths, dailyMonths: dailyYears, costMonths, calendarYear }),
+    { storeMonths, throughMonth: calendarMonth },
   );
   const daily = await loadGapDaily({ role: realOwner ? user.role : null, months: gaps });
   const roster = dbStores.length > 0 ? dbStores : FALLBACK_ROSTER;
@@ -153,16 +152,6 @@ export default async function ComparePage({
     costMonths,
     calendarYear,
   });
-  const completeMonths = [
-    ...new Set(
-      storeMetrics.rows
-        .filter((row) => typeof row.net_profit_provisional === "number")
-        .map((row) => row.month),
-    ),
-  ].sort();
-  const metricSpan = formatMonthSpan(metricMonths);
-  const dailyPhrase = formatDailyMonthPhrase(dailySalesMonths);
-  const completePhrase = formatCompletePhrase(completeMonths);
   const yearMonths = selected ? monthsOfYear(selected.year) : [];
   const boards = selected
     ? stores.map((store) => ({
@@ -182,18 +171,12 @@ export default async function ComparePage({
     store: board.store,
     cell: selected ? byStore.get(board.store.id)?.get(selected.month) : undefined,
   }));
-  const colsPerStore = sensitive ? 5 : 2;
+  const colsPerStore = sensitive ? 4 : 1;
 
   return (
     <>
       <main className="container compare-page">
         <h1 className="page-title">多店对比</h1>
-        <p className="page-desc">
-          有数据的门店并排。
-          {metricSpan === "暂无" ? "还没有月度分润。" : `${metricSpan} 是到店分润。`}
-          {dailyPhrase ? `${dailyPhrase}是门店回收按日合计，不含上门组。` : "没有月度分润的月份按门店回收合计，不含上门组。"}
-          没有数显示「暂无」，不把 0 当成业绩。营收利润率待接入。
-        </p>
 
         {selected ? (
           <div className="compare-filters">
@@ -247,13 +230,7 @@ export default async function ComparePage({
                 <StoreCard key={store.id} store={store} cell={cell} sensitive={sensitive} unavailable={unavailable} />
               ))}
             </div>
-            {sensitive && selectedCells.every(({ cell }) => cell?.netAfterCosts == null) ? (
-              <p className="page-desc" style={{ marginTop: 12 }}>
-                本月净利和利润率显示「—」，不估算。{completePhrase}。
-              </p>
-            ) : null}
-
-            <h2 className="section-title">逐月对比（到店口径）</h2>
+            <h2 className="section-title">逐月对比</h2>
             <div className="card table-wrap compare-scroll">
               <table className="report">
                 <thead>
@@ -298,11 +275,6 @@ export default async function ComparePage({
                 </tbody>
               </table>
             </div>
-            <p className="page-desc" style={{ marginTop: 12 }}>
-              {sensitive ? `${completePhrase}。` : ""}
-              {dailyPhrase ? `${dailyPhrase}是门店回收按日合计，不含上门组；` : "没有月度分润的月份是门店回收按日合计，不含上门组；"}
-              没有数显示「暂无」，合计不记成 0。报销不摊入单店。
-            </p>
           </>
         ) : null}
       </main>
@@ -313,17 +285,14 @@ export default async function ComparePage({
 function StoreHead({ sensitive }: { sensitive: boolean }) {
   return (
     <>
-      <th>分润（元）</th>
+      <th>分润 / 回收（元）</th>
       {sensitive ? (
         <>
           <th>门店成本（元）</th>
           <th>净利暂定·扣成本后（元）</th>
           <th>利润率（分润）</th>
-          <th>利润率（营收）</th>
         </>
-      ) : (
-        <th>营收（元）</th>
-      )}
+      ) : null}
     </>
   );
 }
@@ -347,11 +316,8 @@ function StoreCells({
           <td><CellText text={cell?.storeCosts == null ? "—" : money2(cell.storeCosts)} /></td>
           <td><CellText text={cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)} /></td>
           <td><CellText text={cell?.profitMargin == null ? "—" : pct(cell.profitMargin)} /></td>
-          <td><CellText text="—" /></td>
         </>
-      ) : (
-        <td><CellText text="—" /></td>
-      )}
+      ) : null}
     </>
   );
 }
@@ -361,23 +327,30 @@ function TotalCells({
   costTotal,
   sensitive,
 }: {
-  salesTotal: number | null;
+  salesTotal: { profit: number | null; recycle: number | null };
   costTotal: number;
   sensitive: boolean;
 }) {
   return (
     <>
-      <td><CellText text={salesTotal == null ? "—" : money2(salesTotal)} /></td>
+      <td><SalesTotal totals={salesTotal} /></td>
       {sensitive ? (
         <>
           <td>{money2(costTotal)}</td>
           <td><CellText text="—" /></td>
           <td><CellText text="—" /></td>
-          <td><CellText text="—" /></td>
         </>
-      ) : (
-        <td><CellText text="—" /></td>
-      )}
+      ) : null}
     </>
+  );
+}
+
+function SalesTotal({ totals }: { totals: { profit: number | null; recycle: number | null } }) {
+  if (totals.profit == null && totals.recycle == null) return <CellText text="—" />;
+  return (
+    <span className="compare-total-split">
+      {totals.profit != null ? <span>分润 {money2(totals.profit)}</span> : null}
+      {totals.recycle != null ? <span>回收 {money2(totals.recycle)}</span> : null}
+    </span>
   );
 }

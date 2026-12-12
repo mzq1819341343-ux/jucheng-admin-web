@@ -151,7 +151,22 @@ describe("compare year and month", () => {
   it("grows years from daily rows, store costs, and the Shanghai calendar year", () => {
     assert.deepEqual(
       compareYears({ metricMonths: [], dailyMonths: ["2028-02"], costMonths: ["2027-11"], calendarYear: "2026" }),
-      ["2026", "2027", "2028"],
+      ["2026", "2028"],
+    );
+    assert.deepEqual(
+      compareYears({ metricMonths: [], costMonths: ["2026-12", "2027-01"], calendarYear: "2026" }),
+      ["2026"],
+    );
+    assert.deepEqual(
+      monthsNeedingDailyRead(["2026-01", "2026-09"], ["2026"], {
+        storeMonths: [["2026-01", "2026-09"], []],
+        throughMonth: "2026-12",
+      }).slice(0, 2),
+      ["2026-01", "2026-02"],
+    );
+    assert.deepEqual(
+      monthsNeedingDailyRead(["2026-01"], ["2026", "2027"], { throughMonth: "2026-12" }).includes("2027-01"),
+      false,
     );
     assert.deepEqual(compareYears({ metricMonths: [], calendarYear: "2029" }), ["2029"]);
     assert.deepEqual(compareYears(["2028"], "2026"), ["2026", "2028"]);
@@ -185,6 +200,16 @@ describe("compare year and month", () => {
         metricMonths: [],
         dailySalesMonths: [],
         costMonths: ["2028-02"],
+        calendarYear: "2026",
+        monthParam: "2028-02",
+        yearParam: null,
+      }),
+      { year: "2026", month: "2026-01" },
+    );
+    assert.deepEqual(
+      selectCompareMonth({
+        metricMonths: [],
+        dailySalesMonths: ["2028-02"],
         calendarYear: "2026",
         monthParam: "2028-02",
         yearParam: null,
@@ -298,9 +323,12 @@ describe("compare store cells", () => {
     assert.equal(wanda[11].profitMargin, null);
 
     const metricSum = metrics("wanda").reduce((sum, row) => sum + (row.profit ?? 0), 0);
-    assert.equal(sumCompareSales(wanda.map((cell) => cell.sales)), Math.round((metricSum + 170757 + 61318) * 100) / 100);
+    const mixed = sumCompareSales(wanda.map((cell) => cell.sales));
+    assert.equal(mixed.profit, Math.round(metricSum * 100) / 100);
+    assert.equal(mixed.recycle, Math.round((170757 + 61318) * 100) / 100);
+    assert.notEqual(mixed.profit, Math.round((metricSum + 170757 + 61318) * 100) / 100);
     assert.equal(
-      sumCompareSales(wanda.slice(0, 9).map((cell) => cell.sales)),
+      sumCompareSales(wanda.slice(0, 9).map((cell) => cell.sales)).profit,
       Math.round(metricSum * 100) / 100,
     );
     assert.equal(money2(sumCompareCosts(wanda)), money2(11 * 4100.04 + 4509.6));
@@ -323,7 +351,7 @@ describe("compare store cells", () => {
     assert.deepEqual(formatCompareSales(failed[9].sales, "card", "暂时读不到"), { text: "暂时读不到", numeric: false });
     assert.deepEqual(formatCompareSales(failed[10].sales, "table", "仅老板可看"), { text: "仅老板可看", numeric: false });
     assert.deepEqual(formatCompareSales(failed[11].sales, "card", "x"), { text: "暂无", numeric: false });
-    assert.equal(sumCompareSales([failed[9].sales, failed[10].sales, failed[11].sales]), null);
+    assert.deepEqual(sumCompareSales([failed[9].sales, failed[10].sales, failed[11].sales]), { profit: null, recycle: null });
   });
 });
 

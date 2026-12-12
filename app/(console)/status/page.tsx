@@ -11,10 +11,9 @@ import {
   realMode,
   salaryDetailByMonth,
 } from "@/lib/data";
-import FetchRefreshMarkerLine from "@/components/FetchRefreshMarker";
 import { formatMonthSpan } from "@/lib/compare-months";
-import { readLatestDailyDay, readLatestDailyWrite } from "@/lib/daily-person-store-sales";
-import { readRecentFetchRuns } from "@/lib/fetch-run-status";
+import { formatBeijingMinute, readLatestDailyDay, readLatestDailyWrite } from "@/lib/daily-person-store-sales";
+import { readRecentFetchRuns, stalenessDays } from "@/lib/fetch-run-status";
 import { money2 } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -81,16 +80,21 @@ export default async function StatusPage() {
   const dailyWriteText = ownerLive && dailyWrite && dailyWrite.ok ? dailyWrite.writtenAt : null;
   const fetchView = fetchRuns && fetchRuns.ok ? fetchRuns.view : null;
   const needsReauth = refreshMarker.needLogin || fetchView?.needsReauth === true;
+  const successLog = logs.find((log) => log.status === "success");
+  const staleDays = user.demo || !fromDb ? null : stalenessDays(successLog ? String(successLog.created_at) : null);
   const fetchStatusText = user.demo
-    ? "演示数据，未连接抓取任务表"
+    ? "演示数据"
     : !canReadRuns
-      ? "当前角色不查看抓取任务"
+      ? "当前角色不查看抓取"
       : !fetchRuns || !fetchRuns.ok
-        ? "抓取任务表暂时读不到"
+        ? "抓取状态暂时读不到"
         : fetchView && fetchView.count > 0
-          ? `最近任务 ${fetchView.latestMonth ?? "—"} · ${STATUS_LABEL[fetchView.latestStatus ?? ""]?.text ?? fetchView.latestStatus ?? "—"} · ${fetchView.latestAt ?? "时间未返回"}`
+          ? `最近任务 ${fetchView.latestMonth ?? "—"} · ${STATUS_LABEL[fetchView.latestStatus ?? ""]?.text ?? "未知"} · ${fetchView.latestAt ?? "时间未返回"}`
           : "还没有抓取任务";
-  const fmtTime = (v: string | null) => (v ? v.replace("T", " ").slice(0, 16) : null);
+  const fmtTime = (v: string | null) => {
+    if (!v) return null;
+    return formatBeijingMinute(v) ?? (!v.includes("T") ? v.slice(0, 16) : null);
+  };
   const configUpdated =
     [fmtTime(freshness.salaryRules), fmtTime(freshness.storeCosts)]
       .filter((v): v is string => !!v)
@@ -140,13 +144,8 @@ export default async function StatusPage() {
 
   return (
     <>
-      <main className="container">
-        <div className="eyebrow">
-          <span className="en">DATA STATUS</span>
-          <span className="eyebrow-cn">数据刷新状态</span>
-        </div>
+      <main className="container status-page">
         <h1 className="page-title">数据刷新状态</h1>
-        <p className="page-desc">各数据源最近更新时间按表内实际日期显示。</p>
 
         {sensitive && needsReauth ? (
           <div className="notice">
@@ -190,7 +189,6 @@ export default async function StatusPage() {
         </div>
 
         <h2 className="section-title">数据源</h2>
-        <FetchRefreshMarkerLine marker={refreshMarker} />
         <div className="card table-wrap">
           <table className="report">
             <thead>
@@ -213,7 +211,7 @@ export default async function StatusPage() {
                 </td>
                 <td>{metricsRes.fromDb ? "数据库" : user.demo ? "演示数据" : "未读到库"}</td>
                 <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  {latestMetric ? `当前覆盖 ${metricSpan}。` : "monthly_metrics 暂无可用月份。"}
+                  {latestMetric ? `覆盖 ${metricSpan}` : "暂无月份"}
                 </td>
               </tr>
               <tr>
@@ -221,17 +219,20 @@ export default async function StatusPage() {
                 <td>
                   {needsReauth ? (
                     <span className="tag tag-pending">待重新登录</span>
+                  ) : staleDays != null ? (
+                    <span className="tag tag-stale">已停摆 {staleDays} 天</span>
                   ) : fetchView && fetchView.latestStatus ? (
                     <span className={STATUS_LABEL[fetchView.latestStatus]?.cls ?? "tag"}>
-                      {STATUS_LABEL[fetchView.latestStatus]?.text ?? fetchView.latestStatus}
+                      {STATUS_LABEL[fetchView.latestStatus]?.text ?? "未知"}
                     </span>
                   ) : (
-                    <span className="tag tag-pending">{refreshMarker.hasLogs ? "见日志" : "暂无记录"}</span>
+                    <span className="tag tag-pending">{refreshMarker.hasLogs ? "见下方记录" : "暂无记录"}</span>
                   )}
                 </td>
-                <td>salary_fetch_runs / fetch_logs</td>
+                <td>自动抓取</td>
                 <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  {fetchStatusText}。会话失效时停下并标明待重新登录，不重试登录、不绕过验证。
+                  {staleDays != null ? `已停摆 ${staleDays} 天。` : ""}
+                  {needsReauth ? "需要重新登录后再抓。" : fetchStatusText}
                 </td>
               </tr>
               <tr>
@@ -285,10 +286,10 @@ export default async function StatusPage() {
         {/* 指令57 自扫：抓取日志整节仅老板 / 合伙人渲染；店员不再出「无权限」占位卡。 */}
         {sensitive ? (
           <>
-          <h2 className="section-title">最近抓取 / 导入日志</h2>
+          <h2 className="section-title">最近记录</h2>
           {fetchLogsEmpty ? (
             <div className="card">
-              <p className="empty">暂无抓取记录（管道已备未启用）</p>
+              <p className="empty">暂无抓取记录</p>
             </div>
           ) : (
           <div className="card table-wrap">
@@ -302,18 +303,26 @@ export default async function StatusPage() {
                 </tr>
               </thead>
               <tbody>
-                {logs.map((l, i) => (
+                {logs.map((l, i) => {
+                  const shown = fmtTime(String(l.created_at)) ?? "—";
+                  const staleRow = l.status === "success" && staleDays != null;
+                  const demoRow = user.demo && !fromDb;
+                  const label = staleRow
+                    ? { text: `已停摆 ${staleDays} 天`, cls: "tag tag-stale" }
+                    : demoRow
+                      ? { text: "演示", cls: "tag tag-pending" }
+                      : STATUS_LABEL[l.status] ?? { text: "未知", cls: "tag" };
+                  return (
                   <tr key={i}>
-                    <td>{String(l.created_at).replace("T", " ").slice(0, 16)}</td>
-                    <td className="en">{l.source}</td>
+                    <td>{shown}</td>
+                    <td>{l.source}</td>
                     <td>
-                      <span className={STATUS_LABEL[l.status]?.cls ?? "tag"}>
-                        {STATUS_LABEL[l.status]?.text ?? l.status}
-                      </span>
+                      <span className={label.cls}>{label.text}</span>
                     </td>
                     <td style={{ textAlign: "left", whiteSpace: "normal" }}>{l.message ?? "—"}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

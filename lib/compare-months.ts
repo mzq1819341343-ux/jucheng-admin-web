@@ -49,10 +49,30 @@ export interface CompareCell {
  * 这些年里还没有任何店月度行的月份。这些月才读按日门店回收。
  * 不传 years 时，年只从月度指标来（既有口径）。
  */
-export function monthsNeedingDailyRead(metricMonths: string[], years?: readonly string[]): string[] {
+/**
+ * 还要读按日回收的月份。
+ * storeMonths 给出时，只要有一家店这个月没有月度分润，就读按日（新店不会被别的店挡住）。
+ * throughMonth 之后的月份不读，避免预填的未来年打出一串空查询。
+ */
+export function monthsNeedingDailyRead(
+  metricMonths: string[],
+  years?: readonly string[],
+  options?: { storeMonths?: readonly (readonly string[])[]; throughMonth?: string | null },
+): string[] {
   const have = new Set(metricMonths.filter((month) => MONTH_RE.test(month)));
   const list = years ?? compareYears(metricMonths);
-  return list.flatMap((year) => (/^\d{4}$/.test(year) ? monthsOfYear(year).filter((month) => !have.has(month)) : []));
+  const storeMonths = options?.storeMonths?.filter((months) => months.length >= 0) ?? null;
+  const through = options?.throughMonth && MONTH_RE.test(options.throughMonth) ? options.throughMonth : null;
+  return list.flatMap((year) => {
+    if (!/^\d{4}$/.test(year)) return [];
+    return monthsOfYear(year).filter((month) => {
+      if (through && month > through) return false;
+      if (storeMonths && storeMonths.length > 0) {
+        return storeMonths.some((months) => !months.includes(month));
+      }
+      return !have.has(month);
+    });
+  });
 }
 
 export function dailyMonthHasSales(read: DailyMonthRead | undefined, storeNames: string[]): boolean {
@@ -216,21 +236,32 @@ export function formatCompareSales(
   };
 }
 
-/** 只加已经出数的月份。暂无 / 读不到不加 0。 */
-export function sumCompareSales(rows: CompareSales[]): number | null {
-  let sum = 0;
-  let any = false;
+export interface CompareSalesTotals {
+  /** 月度分润合计。没有分润月时为 null。 */
+  profit: number | null;
+  /** 按日门店回收合计。没有回收月时为 null。不与分润相加。 */
+  recycle: number | null;
+}
+
+/** 分润和门店回收分开加。暂无 / 读不到不加 0，两种口径也不合成一个数。 */
+export function sumCompareSales(rows: CompareSales[]): CompareSalesTotals {
+  let profit = 0;
+  let recycle = 0;
+  let anyProfit = false;
+  let anyRecycle = false;
   for (const row of rows) {
     if (row.kind === "metric" && row.amount != null) {
-      any = true;
-      sum += row.amount;
+      anyProfit = true;
+      profit += row.amount;
     } else if (row.kind === "daily") {
-      any = true;
-      sum += Number(row.amount);
+      anyRecycle = true;
+      recycle += Number(row.amount);
     }
   }
-  if (!any) return null;
-  return Math.round(sum * 100) / 100;
+  return {
+    profit: anyProfit ? Math.round(profit * 100) / 100 : null,
+    recycle: anyRecycle ? Math.round(recycle * 100) / 100 : null,
+  };
 }
 
 export function sumCompareCosts(cells: CompareCell[]): number {
