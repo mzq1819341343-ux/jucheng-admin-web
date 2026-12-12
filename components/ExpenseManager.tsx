@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { ExpenseClaim, Role } from "@/lib/data";
 import { EXPENSE_SCOPE_LABEL, isOverdueUnreimbursed, EXPENSE_OVERDUE_DAYS, type ExpenseScope, type ExpenseStatus } from "@/lib/expenses";
 import { money2 } from "@/lib/format";
+import { shanghaiDate } from "@/lib/salary-realtime";
 import { downloadExcel } from "@/lib/excel";
 import { createBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase/config";
 import { runOptimistic } from "@/lib/optimistic";
@@ -65,7 +66,7 @@ export default function ExpenseManager({
   const [monthFilter, setMonthFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ExpenseStatus>(initialStatusFilter);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [claimDate, setClaimDate] = useState("");
+  const [claimDate, setClaimDate] = useState(shanghaiDate);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("其他");
   const [amount, setAmount] = useState("");

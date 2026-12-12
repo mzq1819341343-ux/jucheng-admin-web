@@ -23,6 +23,20 @@ export function shanghaiYearMonth(now: Date = new Date()): string {
   return `${year}-${month}`;
 }
 
+/** 上海时区的今天，YYYY-MM-DD。避免 UTC 在凌晨把日期拨到前一天。 */
+export function shanghaiDate(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const year = parts.find((p) => p.type === "year")?.value ?? "";
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
+}
+
 /** 给页面展示的上海时间。解析失败时原样返回。 */
 export function formatShanghaiDateTime(iso: string): string {
   const date = new Date(iso);

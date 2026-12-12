@@ -1,51 +1,70 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { KpiValue } from "@/components/KpiCard";
 import { SectionSkeleton } from "@/components/PageSkeleton";
-import { getCurrentUser, getMetrics, canSeeSensitive, getStoreCosts, getExpenseOperatingInput, storeCostsTotalForMonth, describeMonthCosts, getSiteTargets, type SiteTargetMetric } from "@/lib/data";
+import { getCurrentUser, getMetrics, getStoreMetrics, canSeeSensitive, getStoreCosts, getExpenseOperatingInput, storeCostsTotalForMonth, describeMonthCosts, getSiteTargets, getStores, realMode, type SiteTargetMetric } from "@/lib/data";
 import { TARGET_METRIC_LABEL, buildTargetReviewRows } from "@/lib/targets";
+import MonthlyTargetCard from "@/components/MonthlyTargetCard";
 import TargetReviewExport from "@/components/TargetReviewExport";
-import { buildOperatingMetrics, coverageRange, buildStoreComparison } from "@/lib/operating";
+import { buildOperatingMetrics, coverageRange } from "@/lib/operating";
 import { money, money2, int, pct } from "@/lib/format";
+import {
+  assembleStoreYear,
+  compareUnavailableText,
+  compareYears,
+  dailyMonthHasSales,
+  formatCompareSales,
+  formatCompletePhrase,
+  formatDailyMonthPhrase,
+  formatMonthSpan,
+  monthsNeedingDailyRead,
+  monthsOfYear,
+  sumCompareCosts,
+  sumCompareSales,
+  type CompareCell,
+} from "@/lib/compare-months";
+import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
+import { readDailyYearsForOwner } from "@/lib/daily-person-store-sales";
+import { shanghaiYearMonth } from "@/lib/salary-realtime";
+import { STORE_LABEL } from "@/lib/stores";
+import { isExcludedStore, listOperatingStores } from "@/lib/store-catalog";
 
 export const dynamic = "force-dynamic";
 
-export default function AihuishouReportPage() {
+export default function AihuishouReportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; year?: string }>;
+}) {
   return (
     <main className="container">
-      <div className="eyebrow">
-        <span className="en">AIHUISHOU · REPORTS</span>
-        <span className="eyebrow-cn">业务板块 · 爱回收</span>
-      </div>
       <h1 className="page-title">爱回收报表</h1>
-      <p className="page-desc">
-        数据来源：爱回收驾驶舱 <span className="en">v3.3</span> 汇总口径（2026-01~09，已锁定台账：3,958 单 / 416,661.32 元）。
-      </p>
       <Suspense fallback={<SectionSkeleton />}>
-        <ReportsBody />
+        <ReportsBody searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function ReportsBody() {
+async function ReportsBody({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; year?: string }>;
+}) {
   const user = await getCurrentUser();
   const sensitive = canSeeSensitive(user.role);
   // 指令133 A2 瀑布：六路取数互相独立（只依赖 user / sensitive），由串行 6 层改 Promise.all 一层；
   // 取数条件与角色口径逐条不变（非敏感角色仍走空数组占位，不发查询）。
-  const [combined, wanda, friendship, costs, expenseInput, siteTargets] = await Promise.all([
+  const [combined, costs, expenseInput, siteTargets, storeMetrics, dbStores] = await Promise.all([
     getMetrics("combined", user.role),
-    getMetrics("wanda", user.role),
-    getMetrics("friendship", user.role),
     sensitive ? getStoreCosts(user) : Promise.resolve([]),
     sensitive ? getExpenseOperatingInput(user) : Promise.resolve([]),
     sensitive ? getSiteTargets(user) : Promise.resolve([]),
+    getStoreMetrics(user.role),
+    getStores(user),
   ]);
 
   const rows = combined.rows;
-  const wandaTotal = wanda.rows.reduce((s, r) => s + (r.profit ?? 0), 0);
-  const friendshipTotal = friendship.rows.reduce((s, r) => s + (r.profit ?? 0), 0);
-  const wandaSep = wanda.rows.find((r) => r.month === "2026-09");
-  const friendshipSep = friendship.rows.find((r) => r.month === "2026-09");
   const tOrders = rows.reduce((s, r) => s + (r.orders ?? 0), 0);
   const tProfit = rows.reduce((s, r) => s + (r.profit ?? 0), 0);
   const tDoor = rows.reduce((s, r) => s + (r.door_orders ?? 0), 0);
@@ -53,21 +72,74 @@ async function ReportsBody() {
   // 指令41/42/44：经营指标统一走 lib/operating 单一核算函数（costs / expenseInput 已在页首并行取回）。
   const operating = buildOperatingMetrics({ metrics: rows, storeCosts: costs, expenses: expenseInput });
   const operatingByMonth = new Map(operating.months.map((m) => [m.month, m]));
-  const sepCostTotal = storeCostsTotalForMonth(costs, "2026-09");
-  const sepCostDesc = describeMonthCosts(costs, "2026-09");
-  const sepOp = operatingByMonth.get("2026-09");
+  const completeMonth = operating.latestComplete?.month ?? null;
+  const completeMonths = operating.months.filter((month) => month.companyNetProfit !== null).map((month) => month.month);
+  const completePhrase = formatCompletePhrase(completeMonths);
+  const metricSpan = formatMonthSpan(rows.map((row) => row.month));
+  const sepCostTotal = completeMonth ? storeCostsTotalForMonth(costs, completeMonth) : 0;
+  const sepCostDesc = completeMonth ? describeMonthCosts(costs, completeMonth) : null;
+  const sepOp = completeMonth ? operatingByMonth.get(completeMonth) : undefined;
   const sepNetBase = sepOp?.baseNetProfit ?? null;
   const sepNetAdjusted = sepOp?.storeNetProfit ?? null;
   const totalExpense = operating.months.reduce((s, m) => s + m.expenseTotal, 0);
-  // 指令46 B1：两店对比（单店口径，报销不摊入单店；营收无源恒「—」）。
-  const wandaCmp = new Map(
-    buildStoreComparison({ metrics: wanda.rows, storeCosts: costs, scope: "wanda" }).map((m) => [m.month, m])
+  const compareMetricMonths = [...new Set(storeMetrics.rows.map((row) => row.month))].sort();
+  const realOwner = user.role === "owner" && realMode(user);
+  const calendarMonth = shanghaiYearMonth();
+  const calendarYear = calendarMonth.slice(0, 4);
+  const dailyYearRead = realOwner ? await readDailyYearsForOwner({ role: user.role }) : null;
+  const compareYearsInData = compareYears({
+    metricMonths: compareMetricMonths,
+    dailyMonths: dailyYearRead && dailyYearRead.ok ? dailyYearRead.years : [],
+    costMonths: costs.map((cost) => cost.month),
+    calendarYear,
+  });
+  const rosterIds = (dbStores.length > 0 ? dbStores : [
+    { id: "wanda", name: STORE_LABEL.wanda },
+    { id: "friendship", name: STORE_LABEL.friendship },
+  ]).map((store) => store.id);
+  const knownIds = [...new Set([...rosterIds, ...storeMetrics.rows.map((row) => row.scope)])].filter((id) => !isExcludedStore(id));
+  const storeMonths = knownIds.map((id) => storeMetrics.rows.filter((row) => row.scope === id).map((row) => row.month));
+  const compareGaps = monthsNeedingDailyRead(compareMetricMonths, compareYearsInData, {
+    storeMonths,
+    throughMonth: calendarMonth,
+  });
+  const compareDaily = await loadGapDaily({
+    role: realOwner ? user.role : null,
+    months: compareGaps,
+  });
+  const compareStores = listOperatingStores({
+    roster: dbStores.length > 0 ? dbStores : [
+      { id: "wanda", name: STORE_LABEL.wanda },
+      { id: "friendship", name: STORE_LABEL.friendship },
+    ],
+    metricScopes: storeMetrics.rows.map((row) => row.scope),
+    dailyNames: dailyNamesFromReads(compareDaily),
+    costScopes: costs.map((cost) => cost.scope),
+    pinFirst: ["wanda", "friendship"],
+  });
+  const compareDailyMonths = compareGaps.filter((month) =>
+    dailyMonthHasSales(compareDaily[month], compareStores.map((store) => store.name)),
   );
-  const friendshipCmp = new Map(
-    buildStoreComparison({ metrics: friendship.rows, storeCosts: costs, scope: "friendship" }).map((m) => [m.month, m])
-  );
-  const wandaCostTotal = [...wandaCmp.values()].reduce((s, m) => s + m.storeCosts, 0);
-  const friendshipCostTotal = [...friendshipCmp.values()].reduce((s, m) => s + m.storeCosts, 0);
+  const params = await searchParams;
+  const focusMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : null;
+  const selectedYear = params.year && compareYearsInData.includes(params.year)
+    ? params.year
+    : focusMonth && compareYearsInData.includes(focusMonth.slice(0, 4))
+      ? focusMonth.slice(0, 4)
+      : compareYearsInData[compareYearsInData.length - 1] ?? calendarYear;
+  const compareMonths = monthsOfYear(selectedYear);
+  const compareBoards = compareStores.map((store) => ({
+    store,
+    cells: assembleStoreYear({
+      scope: store.id,
+      storeName: store.name,
+      metrics: storeMetrics.rows.filter((row) => row.scope === store.id),
+      storeCosts: costs,
+      year: selectedYear,
+      daily: compareDaily,
+    }),
+  }));
+  const compareUnavailable = compareUnavailableText(user);
   // 目标达成复盘仍只读 site_targets（全站月目标）。总览人×店×月目标在
   // monthly_sales_targets，不从这张表回写，也不再把两处说成同一份数据。
   // 实际走经营核算口径：分润/单量取两店合计月度汇总，公司口径净利仅完整
@@ -76,13 +148,14 @@ async function ReportsBody() {
   // 行计算在 lib/targets.ts，页面表格与 CSV 导出共用同一份行数据。
   const companyNetMap: Record<string, number | null> = {};
   for (const m of operating.months) companyNetMap[m.month] = m.companyNetProfit;
+  const showRevenueMargin = operating.months.some((month) => month.revenueMargin != null);
   const reviewRows = buildTargetReviewRows({ months: rows, targets: siteTargets, companyNetProfit: companyNetMap });
   const fmtReview = (metric: SiteTargetMetric, v: number | null) =>
     v === null ? "—" : metric === "orders" ? int(v) : `${money2(v)} 元`;
 
   return (
     <>
-        <h2 className="section-title">按月汇总（两店合计）</h2>
+        <h2 className="section-title">按月汇总（公司合计，{metricSpan}）</h2>
         <div className="card table-wrap">
           <table className="report">
             <thead>
@@ -100,7 +173,7 @@ async function ReportsBody() {
                     <th>当月报销花费（元）</th>
                     <th>公司口径净利（元）</th>
                     <th>利润率（分润）</th>
-                    <th>利润率（营收）</th>
+                    {showRevenueMargin ? <th>利润率（营收）</th> : null}
                   </>
                 ) : null}
               </tr>
@@ -121,7 +194,7 @@ async function ReportsBody() {
                       <td>{money2(operatingByMonth.get(r.month)?.expenseTotal)}</td>
                       <td>{operatingByMonth.get(r.month)?.companyNetProfit == null ? "—" : money2(operatingByMonth.get(r.month)?.companyNetProfit)}</td>
                       <td>{operatingByMonth.get(r.month)?.profitMargin == null ? "—" : pct(operatingByMonth.get(r.month)?.profitMargin)}</td>
-                      <td>{operatingByMonth.get(r.month)?.revenueMargin == null ? "—" : pct(operatingByMonth.get(r.month)?.revenueMargin)}</td>
+                      {showRevenueMargin ? <td>{operatingByMonth.get(r.month)?.revenueMargin == null ? "—" : pct(operatingByMonth.get(r.month)?.revenueMargin)}</td> : null}
                     </>
                   ) : null}
                 </tr>
@@ -140,18 +213,14 @@ async function ReportsBody() {
                     <td>{money2(totalExpense)}</td>
                     <td>—</td>
                     <td>—</td>
-                    <td>—</td>
+                    {showRevenueMargin ? <td>—</td> : null}
                   </>
                 ) : null}
               </tr>
             </tbody>
           </table>
         </div>
-        {sensitive ? (
-          <p className="page-desc" style={{ marginTop: 12 }}>
-            净利暂定仅最新月为完整口径（扣工资分摊、已知扣款、门店成本、报销花费），其余月份待补齐后出数。
-          </p>
-        ) : null}
+        {storeMetrics.unavailable ? <p className="page-desc">门店月度数据暂时读不到。</p> : null}
 
         {sensitive ? (
           <>
@@ -182,121 +251,97 @@ async function ReportsBody() {
                 </tbody>
               </table>
             </div>
-            <p className="page-desc" style={{ marginTop: 12 }}>
-              本表只读 site_targets（全站月目标：分润、净利、单量），不从总览写入。
-              总览的人×店×月回收与配件销售目标在 monthly_sales_targets，两处不是同一张表。
-              未设全站月目标的月份标「未设定」。
-              公司口径净利仅完整口径月份出数，缺完整口径的月份实际与达成率标「待核算」，不估算冒数。
-            </p>
+            <h2 className="section-title">全站月目标</h2>
+            <MonthlyTargetCard
+              initialTargets={siteTargets}
+              actuals={rows.map((row) => ({
+                month: row.month,
+                profit: row.profit ?? null,
+                orders: row.orders ?? null,
+                net: operatingByMonth.get(row.month)?.companyNetProfit ?? null,
+              }))}
+              role={user.role}
+              demo={user.demo}
+              userId={user.id}
+            />
             <TargetReviewExport rows={reviewRows} />
           </>
         ) : null}
 
-        <h2 className="section-title">两店对比（按月，到店口径）</h2>
+        {compareYearsInData.length > 1 ? (
+          <div className="compare-filter" role="navigation" aria-label="年份">
+            <span className="compare-filter-label">年份</span>
+            {compareYearsInData.map((year) => (
+              <Link
+                key={year}
+                href={focusMonth && focusMonth.startsWith(year) ? `/business/aihuishou/reports?month=${focusMonth}` : `/business/aihuishou/reports?year=${year}`}
+                className={`chip${year === selectedYear ? " chip-active" : ""}`}
+                aria-current={year === selectedYear ? "page" : undefined}
+              >
+                {year}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+        <h2 className="section-title">多店对比</h2>
         <div className="card table-wrap">
           <table className="report">
             <thead>
               <tr>
                 <th rowSpan={2}>月份</th>
-                <th colSpan={sensitive ? 5 : 2}>石河子万达店</th>
-                <th colSpan={sensitive ? 5 : 2}>石河子友谊商厦店</th>
+                {compareBoards.map((board) => (
+                  <th key={board.store.id} colSpan={sensitive ? 4 : 1}>
+                    {board.store.name}
+                  </th>
+                ))}
               </tr>
               <tr>
-                <th>分润（元）</th>
-                <th>营收（元）</th>
-                {sensitive ? (
-                  <>
-                    <th>门店成本（元）</th>
-                    <th>净利暂定·扣成本后（元）</th>
-                    <th>利润率（分润）</th>
-                  </>
-                ) : null}
-                <th>分润（元）</th>
-                <th>营收（元）</th>
-                {sensitive ? (
-                  <>
-                    <th>门店成本（元）</th>
-                    <th>净利暂定·扣成本后（元）</th>
-                    <th>利润率（分润）</th>
-                  </>
-                ) : null}
+                {compareBoards.map((board) => (
+                  <ReportStoreHead key={board.store.id} sensitive={sensitive} />
+                ))}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
-                const w = wandaCmp.get(r.month);
-                const f = friendshipCmp.get(r.month);
-                return (
-                  <tr key={r.month}>
-                    <td>{r.month}</td>
-                    <td>{money2(w?.profit)}</td>
-                    <td>—</td>
-                    {sensitive ? (
-                      <>
-                        <td>{money2(w?.storeCosts)}</td>
-                        <td>{w?.netAfterCosts == null ? "—" : money2(w.netAfterCosts)}</td>
-                        <td>{w?.profitMargin == null ? "—" : pct(w.profitMargin)}</td>
-                      </>
-                    ) : null}
-                    <td>{money2(f?.profit)}</td>
-                    <td>—</td>
-                    {sensitive ? (
-                      <>
-                        <td>{money2(f?.storeCosts)}</td>
-                        <td>{f?.netAfterCosts == null ? "—" : money2(f.netAfterCosts)}</td>
-                        <td>{f?.profitMargin == null ? "—" : pct(f.profitMargin)}</td>
-                      </>
-                    ) : null}
-                  </tr>
-                );
-              })}
+              {compareMonths.map((month) => (
+                <tr key={month} id={`m-${month}`} className={month === focusMonth ? "row-selected" : undefined}>
+                  <td>{month}</td>
+                  {compareBoards.map((board) => (
+                    <ReportStoreCells
+                      key={board.store.id}
+                      cell={board.cells.find((item) => item.month === month)}
+                      sensitive={sensitive}
+                      unavailable={compareUnavailable}
+                    />
+                  ))}
+                </tr>
+              ))}
               <tr className="total">
                 <td>合计</td>
-                <td>{money2(wandaTotal)}</td>
-                <td>—</td>
-                {sensitive ? (
-                  <>
-                    <td>{money2(wandaCostTotal)}</td>
-                    <td>—</td>
-                    <td>—</td>
-                  </>
-                ) : null}
-                <td>{money2(friendshipTotal)}</td>
-                <td>—</td>
-                {sensitive ? (
-                  <>
-                    <td>{money2(friendshipCostTotal)}</td>
-                    <td>—</td>
-                    <td>—</td>
-                  </>
-                ) : null}
+                {compareBoards.map((board) => (
+                  <ReportTotalCells
+                    key={board.store.id}
+                    salesTotal={sumCompareSales(board.cells.map((cell) => cell.sales))}
+                    costTotal={sumCompareCosts(board.cells)}
+                    sensitive={sensitive}
+                  />
+                ))}
               </tr>
             </tbody>
           </table>
         </div>
-        <p className="page-desc" style={{ marginTop: 12 }}>
-          {/* 指令56-1：净利公式脚注仅敏感角色渲染（与仪表盘 55-2 口径一致），店员只看其可见列的口径说明。 */}
-          {sensitive
-            ? "单店净利暂定 = 该店净利暂定（到店口径，已扣该店工资分摊与已知扣款）− 该店当月门店成本；仅 2026-09 有完整口径，其余月份显示「—」不估算。"
-            : ""}
-          报销为公司级花费，不摊入单店对比（公司口径见上方汇总）。营收暂无数据源（订单金额大面积缺失），整列显示「—」，不以分润冒充。
-          友谊店 2026-02 开业，2026-01 无经营数据。
-        </p>
 
         {sensitive && sepNetAdjusted !== null ? (
           <>
-            <h2 className="section-title">最新完整口径汇总（2026-09）</h2>
-            <section className="net-summary-card" aria-label="2026-09 扣门店成本后净利汇总">
+            <h2 className="section-title">最新完整口径汇总（{completeMonth}）</h2>
+            <section className="net-summary-card" aria-label={`${completeMonth} 扣门店成本后净利汇总`}>
               <div>
-                <div className="net-panel-label">
-                  <span className="en">NET AFTER STORE COSTS</span> · 扣门店成本后净利
-                </div>
+                <div className="net-panel-label">扣门店成本后净利</div>
                 <KpiValue
                   value={money(sepNetAdjusted)}
                   unit="元"
                   tone={sepNetAdjusted < 0 ? "negative" : "positive"}
                 />
-                <div className="kpi-sub">两店合计 · 与爱回收仪表盘同一口径</div>
+                <div className="kpi-sub">公司合计 · 与爱回收仪表盘同一口径</div>
               </div>
               <div className="net-panel-breakdown">
                 <div className="net-line">
@@ -308,7 +353,7 @@ async function ReportsBody() {
                   <strong>已含在扣成本前净利中</strong>
                 </div>
                 <div className="net-line">
-                  <span>门店成本（{sepCostDesc.items}）</span>
+                  <span>门店成本（{sepCostDesc?.items ?? "—"}）</span>
                   <strong className="negative-text">−{money2(sepCostTotal)} 元</strong>
                 </div>
                 <div className="net-line">
@@ -323,10 +368,6 @@ async function ReportsBody() {
                   <span>利润率（分润）（净利润 ÷ 当月分润）</span>
                   <strong>{sepOp?.profitMargin == null ? "—" : pct(sepOp?.profitMargin)}</strong>
                 </div>
-                <div className="net-line">
-                  <span>利润率（营收）（净利润 ÷ 当月营收）</span>
-                  <strong>{sepOp?.revenueMargin == null ? "—（营收口径待接入）" : pct(sepOp?.revenueMargin)}</strong>
-                </div>
               </div>
             </section>
 
@@ -334,59 +375,123 @@ async function ReportsBody() {
             <div className="card">
               <p style={{ marginTop: 0 }}>
                 <strong>年回报率：{operating.annual.returnRate === null ? "—" : pct(operating.annual.returnRate)}</strong>
-                （净利覆盖月份：{operating.annual.coverageMonths.join("、") || "—"}；年度净利润 {money2(operating.annual.annualNetProfit)} 元；
-                年度投入成本 {money2(operating.annual.investedCost)} 元 = 门店成本合计 {money2(operating.annual.storeCostsTotal)} 元
-                + 报销花费 {money2(operating.annual.expenseAllTotal)} 元（未报销 + 已报销全计）
-                + 工资实发合计 {money2(operating.annual.wageTotal)} 元；投入覆盖月份：{coverageRange(operating.annual.investedCoverageMonths)}。）
               </p>
-              <p>
-                近12个月：{operating.rolling12.label}，年回报率 {operating.rolling12.returnRate === null ? "—" : pct(operating.rolling12.returnRate)}
-                （净利覆盖月份：{operating.rolling12.coverageMonths.join("、") || "—"}；净利润 {money2(operating.rolling12.annualNetProfit)} 元；
-                投入成本 {money2(operating.rolling12.investedCost)} 元；投入覆盖月份：{coverageRange(operating.rolling12.investedCoverageMonths)}）。
-              </p>
-              <p className="page-desc" style={{ marginBottom: 0 }}>
-                年回报率 = 年度净利润 ÷ 年度投入（指令45 口径）；年度投入 = 门店成本合计（store_costs）+ 报销花费（expense_claims，未报销与已报销均计入已发生）+ 工资实发合计（monthly_metrics 工资汇总）。
-                年度净利润 = 已核算月份公司口径净利合计；分母为 0 或无已核算月份时显示「—」。
-              </p>
+              <p>近12个月 {operating.rolling12.returnRate === null ? "—" : pct(operating.rolling12.returnRate)}</p>
+              <details>
+                <summary>计算明细</summary>
+                <p>
+                  年度净利润 {money2(operating.annual.annualNetProfit)} 元，投入 {money2(operating.annual.investedCost)} 元
+                  （门店成本 {money2(operating.annual.storeCostsTotal)} 元，报销 {money2(operating.annual.expenseAllTotal)} 元，工资 {money2(operating.annual.wageTotal)} 元）。
+                  覆盖 {operating.annual.coverageMonths.join("、") || "—"}。投入月份 {coverageRange(operating.annual.investedCoverageMonths)}。
+                </p>
+                <p>
+                  近12个月净利润 {money2(operating.rolling12.annualNetProfit)} 元，投入 {money2(operating.rolling12.investedCost)} 元。
+                  覆盖 {operating.rolling12.coverageMonths.join("、") || "—"}。投入月份 {coverageRange(operating.rolling12.investedCoverageMonths)}。
+                </p>
+              </details>
             </div>
           </>
         ) : null}
 
-        <h2 className="section-title">两店汇总（到店口径，2026-01~09）</h2>
+        <h2 className="section-title">门店汇总（到店口径，{metricSpan}）</h2>
         <div className="card table-wrap">
           <table className="report">
             <thead>
               <tr>
                 <th>门店</th>
                 <th>到店分润合计（元）</th>
-                <th>2026-09 到店分润（元）</th>
-                {sensitive ? <th>2026-09 净利暂定（元）</th> : null}
+                <th>{completeMonth ?? "完整口径"} 到店分润（元）</th>
+                {sensitive ? <th>{completeMonth ?? "完整口径"} 净利暂定（元）</th> : null}
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>石河子万达店</td>
-                <td>{money2(wandaTotal)}</td>
-                <td>{money2(wandaSep?.profit)}</td>
-                {sensitive ? <td>{money2(wandaSep?.net_profit_provisional)}</td> : null}
-              </tr>
-              <tr>
-                <td>石河子友谊商厦店</td>
-                <td>{money2(friendshipTotal)}</td>
-                <td>{money2(friendshipSep?.profit)}</td>
-                {sensitive ? <td>{money2(friendshipSep?.net_profit_provisional)}</td> : null}
-              </tr>
+              {compareStores.map((store) => {
+                const storeRows = storeMetrics.rows.filter((row) => row.scope === store.id);
+                const total = storeRows.reduce((sum, row) => sum + (row.profit ?? 0), 0);
+                const latestRow = completeMonth ? storeRows.find((row) => row.month === completeMonth) : undefined;
+                return (
+                  <tr key={store.id}>
+                    <td>{store.name}</td>
+                    <td>{money2(total)}</td>
+                    <td>{money2(latestRow?.profit)}</td>
+                    {sensitive ? <td>{money2(latestRow?.net_profit_provisional)}</td> : null}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-        <p className="page-desc" style={{ marginTop: 12 }}>
-          口径：上门单的门店标注只是业务员就近寄件点，只看两店合计、不计入单店业绩
-          {sensitive ? "；净利暂定未扣房租水电等固定成本，仅 2026-09 有现成数，其余月份留空不估算" : ""}
-          。
-          {sepCostTotal > 0
-            ? ` 2026-09 已在「门店成本」录入 ${money2(sepCostTotal)} 元（${sepCostDesc.items}），爱回收仪表盘的净利暂定已扣除该金额；本表为扣除前口径。`
-            : ""}
-        </p>
+    </>
+  );
+}
+
+function ReportStoreHead({ sensitive }: { sensitive: boolean }) {
+  return (
+    <>
+      <th>分润 / 回收（元）</th>
+      {sensitive ? (
+        <>
+          <th>门店成本（元）</th>
+          <th>净利暂定·扣成本后（元）</th>
+          <th>利润率（分润）</th>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function ReportStoreCells({
+  cell,
+  sensitive,
+  unavailable,
+}: {
+  cell: CompareCell | undefined;
+  sensitive: boolean;
+  unavailable: string;
+}) {
+  const sales = cell ? formatCompareSales(cell.sales, "table", unavailable).text : "—";
+  return (
+    <>
+      <td><Faint text={sales} /></td>
+      {sensitive ? (
+        <>
+          <td><Faint text={cell?.storeCosts == null ? "—" : money2(cell.storeCosts)} /></td>
+          <td><Faint text={cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)} /></td>
+          <td><Faint text={cell?.profitMargin == null ? "—" : pct(cell.profitMargin)} /></td>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Faint({ text }: { text: string }) {
+  const faint = text === "—" || text === "暂无";
+  return <span className={faint ? "compare-faint" : undefined}>{text}</span>;
+}
+
+function ReportTotalCells({
+  salesTotal,
+  costTotal,
+  sensitive,
+}: {
+  salesTotal: { profit: number | null; recycle: number | null };
+  costTotal: number;
+  sensitive: boolean;
+}) {
+  const lines = [
+    salesTotal.profit != null ? `分润 ${money2(salesTotal.profit)}` : null,
+    salesTotal.recycle != null ? `回收 ${money2(salesTotal.recycle)}` : null,
+  ].filter((line): line is string => line != null);
+  return (
+    <>
+      <td>{lines.length === 0 ? <Faint text="—" /> : lines.map((line) => <span key={line} className="compare-total-split">{line}</span>)}</td>
+      {sensitive ? (
+        <>
+          <td>{money2(costTotal)}</td>
+          <td><Faint text="—" /></td>
+          <td><Faint text="—" /></td>
+        </>
+      ) : null}
     </>
   );
 }

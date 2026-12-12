@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FALLBACK_BUSINESSES } from "@/lib/businesses";
+import { FALLBACK_BUSINESSES, type BusinessDef } from "@/lib/businesses";
 import {
   INVITE_ROLE_LABEL,
   matchInviteByEmail,
@@ -26,13 +26,16 @@ export default function MemberInvites({
   demo,
   tableReady,
   userId,
+  businesses,
 }: {
   initialInvites: MemberInvite[];
   members: { id: string; display_name: string | null }[];
   demo: boolean;
   tableReady: boolean;
   userId: string | null;
+  businesses?: BusinessDef[];
 }) {
+  const businessList = businesses && businesses.length > 0 ? businesses : FALLBACK_BUSINESSES;
   const [invites, setInvites] = useState<MemberInvite[]>(initialInvites);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MemberInvite["intended_role"]>("staff");
@@ -42,17 +45,15 @@ export default function MemberInvites({
   const [busy, setBusy] = useState<string | null>(null);
 
   const bizName = useMemo(() => {
-    const map = new Map(FALLBACK_BUSINESSES.map((b) => [b.id, b.name]));
+    const map = new Map(businessList.map((b) => [b.id, b.name]));
     return (ids: string[]) => (ids.length ? ids.map((i) => map.get(i) ?? i).join("、") : "无");
-  }, []);
+  }, [businessList]);
 
   if (!tableReady) {
     return (
       <div className="card">
         <p className="empty">
-          待邀请名单尚未启用：请老板在 Supabase 控制台 SQL Editor 执行仓库
-          supabase/migration_008_member_invites.sql 后刷新本页。在此之前仍可按本页
-          成员区的旧步骤建号与授权。
+          待邀请名单还没开通。成员登录后仍可在上方改角色和授权。
         </p>
       </div>
     );
@@ -210,9 +211,7 @@ export default function MemberInvites({
   return (
     <div className="card">
       <p className="page-desc" style={{ marginTop: 0 }}>
-        先在这里登记意向，再去 <span className="en">Supabase</span> 控制台{" "}
-        <span className="en">Authentication → Users</span> 用同一邮箱发邀请（本站不发信）；
-        对方点邮件链接设密注册后，回本页点「一键对齐」按意向写入角色与业务授权。
+        先登记意向。邀请在账号后台发送，对方注册后回本页对齐。
       </p>
       <form onSubmit={addInvite} style={{ marginBottom: 8 }}>
         <div className="form-row">
@@ -247,7 +246,7 @@ export default function MemberInvites({
           <div className="field">
             <label>意向授权</label>
             <div>
-              {FALLBACK_BUSINESSES.map((b) =>
+              {businessList.map((b) =>
                 b.status === "active" ? (
                   <label key={b.id} className="access-toggle">
                     <input

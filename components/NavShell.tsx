@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 /**
@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 export default function NavShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [narrow, setNarrow] = useState(false);
+  const toggleRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -24,18 +25,24 @@ export default function NavShell({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => {
+  function closeDrawer() {
     setOpen(false);
+    if (toggleRef.current) toggleRef.current.checked = false;
+  }
+
+  useEffect(() => {
+    closeDrawer();
   }, [pathname]);
 
   useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      if (toggleRef.current) toggleRef.current.checked = false;
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -53,33 +60,34 @@ export default function NavShell({ children }: { children: ReactNode }) {
 
   return (
     <>
+      <input
+        ref={toggleRef}
+        id="nav-toggle"
+        className="nav-toggle"
+        type="checkbox"
+        onChange={(event) => setOpen(event.target.checked)}
+      />
       <div className="nav-mobile-bar">
-        <button
-          type="button"
+        <label
+          htmlFor="nav-toggle"
           className="nav-burger"
-          aria-expanded={open}
           aria-controls="console-nav"
+          aria-expanded={open}
           aria-label={open ? "关闭导航菜单" : "打开导航菜单"}
-          onClick={() => setOpen((v) => !v)}
         >
-          {open ? "✕" : "☰"}
-        </button>
+          <span className="nav-icon-open" aria-hidden="true">☰</span>
+          <span className="nav-icon-close" aria-hidden="true">✕</span>
+        </label>
         <span className="nav-mobile-title">聚成</span>
       </div>
-      {open ? (
-        <div
-          className="nav-backdrop"
-          aria-hidden="true"
-          onClick={() => setOpen(false)}
-        />
-      ) : null}
+      <label htmlFor="nav-toggle" className="nav-backdrop" aria-hidden="true" />
       <aside
         id="console-nav"
         className={`sidebar${open ? " is-open" : ""}`}
         inert={narrow && !open ? true : undefined}
-        onClick={(e) => {
-          const el = e.target instanceof Element ? e.target : null;
-          if (el?.closest("a")) setOpen(false);
+        onClick={(event) => {
+          const el = event.target instanceof Element ? event.target : null;
+          if (el?.closest("a")) closeDrawer();
         }}
       >
         {children}

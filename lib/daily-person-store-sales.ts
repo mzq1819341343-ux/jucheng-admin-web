@@ -78,6 +78,7 @@ export interface DailySalesView {
   personRecycle: RankRow[];
   personAccessories: RankRow[];
   recycleStoreTotal: string;
+  onlineTotal: string;
   accessoriesTotal: string;
 }
 
@@ -199,6 +200,38 @@ export function groupMoney(text: string): string {
   const [whole, frac = "00"] = plain.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${negative ? "-" : ""}${grouped}.${frac}`;
+}
+
+/** 把 timestamptz 显示成北京时间的分钟。没有时区或解析不了时返回 null，不补一个钟点。 */
+export function formatBeijingMinute(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const date = timestampToDate(value);
+  if (!date) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  const hour = pick("hour") === "24" ? "00" : pick("hour");
+  const formatted = `${pick("year")}-${pick("month")}-${pick("day")} ${hour}:${pick("minute")}`;
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(formatted) ? formatted : null;
+}
+
+function timestampToDate(value: string): Date | null {
+  let iso = value.trim();
+  if (iso === "") return null;
+  if (!iso.includes("T")) iso = iso.replace(" ", "T");
+  iso = iso.replace(/(\.\d{3})\d+/, "$1");
+  iso = iso.replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+  iso = iso.replace(/([+-]\d{2})$/, "$1:00");
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/.test(iso)) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function formatCents(cents: bigint): string {
@@ -399,6 +432,7 @@ export function presentDailySales(detail: DetailRow[], storeName: string | null)
     personRecycle: rankPeopleByRecycle(rows),
     personAccessories: rankPeopleByAccessories(rows),
     recycleStoreTotal: sumField(daily, "recycle_store_amount"),
+    onlineTotal: sumField(daily, "recycle_online_amount"),
     accessoriesTotal: sumField(daily, "accessories_sales"),
   };
 }
@@ -434,6 +468,25 @@ export function buildReadUrl(baseUrl: string, spec: ReadSpec, limit: number, off
   const url = `${httpsOrigin(baseUrl)}${REST_PATH}?${params.toString()}`;
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" || parsed.pathname !== REST_PATH) {
+    throw new SalesReadError("failed", `只允许访问表 ${TABLE}`);
+  }
+  return url;
+}
+
+/** 只读一行最新 updated_at。不按月份过滤，也不写表。 */
+export function buildLatestWriteUrl(baseUrl: string): string {
+  const params = new URLSearchParams();
+  params.set("select", "updated_at");
+  params.set("order", "updated_at.desc.nullslast");
+  params.set("limit", "1");
+  const url = `${httpsOrigin(baseUrl)}${REST_PATH}?${params.toString()}`;
+  const parsed = new URL(url);
+  if (
+    parsed.protocol !== "https:"
+    || parsed.pathname !== REST_PATH
+    || parsed.searchParams.get("select") !== "updated_at"
+    || parsed.searchParams.get("limit") !== "1"
+  ) {
     throw new SalesReadError("failed", `只允许访问表 ${TABLE}`);
   }
   return url;
@@ -627,6 +680,179 @@ export async function readDailySalesForOwner(input: {
   } catch (error) {
     if (error instanceof SalesReadError) return { ok: false, reason: "unavailable" };
     console.error("daily_person_store_sales read failed");
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/**
+ * 全表最后写入时间，已换成北京时间的分钟。
+ * role 不是 owner 时不读。没有行、没有 updated_at、或时间无法解析时 writtenAt 为 null。
+ */
+export async function readLatestDailyWrite(input: {
+  role: string | null;
+  env?: Record<string, string | undefined>;
+  transport?: SalesTransport;
+}): Promise<{ ok: true; writtenAt: string | null } | { ok: false; reason: "forbidden" | "unavailable" }> {
+  if (input.role !== "owner") return { ok: false, reason: "forbidden" };
+  try {
+    const env = input.env ?? process.env;
+    const { origin, key } = readCredentials(env);
+    const transport = input.transport ?? defaultTransport;
+    const exchanged = await transport("GET", buildLatestWriteUrl(origin), {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Accept: "application/json",
+    }, null);
+    const rows = decodeRows(exchanged.status, exchanged.raw);
+    let bestMs = Number.NEGATIVE_INFINITY;
+    let best: string | null = null;
+    for (const row of rows) {
+      if (!row || typeof row !== "object") continue;
+      const stamp = (row as Record<string, unknown>).updated_at;
+      if (typeof stamp !== "string") continue;
+      const date = timestampToDate(stamp);
+      const text = formatBeijingMinute(stamp);
+      if (!date || !text) continue;
+      const ms = date.getTime();
+      if (ms > bestMs) {
+        bestMs = ms;
+        best = text;
+      }
+    }
+    return { ok: true, writtenAt: best };
+  } catch (error) {
+    if (error instanceof SalesReadError) return { ok: false, reason: "unavailable" };
+    console.error("daily_person_store_sales read failed");
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+function buildColumnUrl(baseUrl: string, column: "month" | "day", order: string, extra?: Array<[string, string]>): string {
+  const params = new URLSearchParams();
+  params.set("select", column);
+  params.set("order", order);
+  params.set("limit", "1");
+  for (const [key, value] of extra ?? []) params.append(key, value);
+  const url = `${httpsOrigin(baseUrl)}${REST_PATH}?${params.toString()}`;
+  const parsed = new URL(url);
+  if (
+    parsed.protocol !== "https:"
+    || parsed.pathname !== REST_PATH
+    || parsed.searchParams.get("select") !== column
+    || parsed.searchParams.get("limit") !== "1"
+  ) {
+    throw new SalesReadError("failed", `只允许访问表 ${TABLE}`);
+  }
+  return url;
+}
+
+/** 最早或最晚的一个 month。不按店过滤，也不写表。 */
+export function buildMonthEdgeUrl(baseUrl: string, direction: "asc" | "desc"): string {
+  return buildColumnUrl(baseUrl, "month", `month.${direction}`);
+}
+
+/** 这一年是否至少有一行。用上下界把查询收在该年，limit 1。 */
+export function buildYearProbeUrl(baseUrl: string, year: string): string {
+  if (!/^\d{4}$/.test(year)) throw new SalesReadError("failed", "年份不合法");
+  return buildColumnUrl(baseUrl, "month", "month.asc", [
+    ["month", `gte.${year}-01`],
+    ["month", `lte.${year}-12`],
+  ]);
+}
+
+/** 最晚的一个 day。 */
+export function buildLatestDayUrl(baseUrl: string): string {
+  return buildColumnUrl(baseUrl, "day", "day.desc.nullslast");
+}
+
+function firstColumn(status: number, raw: string, key: string): string | null {
+  const rows = decodeRows(status, raw);
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const value = (row as Record<string, unknown>)[key];
+    if (typeof value === "string" && /^\d{4}-\d{2}/.test(value.trim())) return value.trim();
+  }
+  return null;
+}
+
+async function readColumn(input: {
+  env?: Record<string, string | undefined>;
+  transport?: SalesTransport;
+  url: string;
+  key: string;
+}): Promise<string | null> {
+  const env = input.env ?? process.env;
+  const { key } = readCredentials(env);
+  const transport = input.transport ?? defaultTransport;
+  const exchanged = await transport("GET", input.url, {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    Accept: "application/json",
+  }, null);
+  return firstColumn(exchanged.status, exchanged.raw, input.key);
+}
+
+/**
+ * 表里实际出现过的年份。最早和最晚的年一定计入；中间的年有行才计入，不把空年补上。
+ * role 不是 owner 时不读。
+ */
+export async function readDailyYearsForOwner(input: {
+  role: string | null;
+  env?: Record<string, string | undefined>;
+  transport?: SalesTransport;
+}): Promise<{ ok: true; years: string[] } | { ok: false; reason: "forbidden" | "unavailable" }> {
+  if (input.role !== "owner") return { ok: false, reason: "forbidden" };
+  try {
+    const env = input.env ?? process.env;
+    const { origin, key } = readCredentials(env);
+    const transport = input.transport ?? defaultTransport;
+    const headers = { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" };
+    const [earliest, latest] = await Promise.all([
+      transport("GET", buildMonthEdgeUrl(origin, "asc"), headers, null),
+      transport("GET", buildMonthEdgeUrl(origin, "desc"), headers, null),
+    ]);
+    const minMonth = firstColumn(earliest.status, earliest.raw, "month");
+    const maxMonth = firstColumn(latest.status, latest.raw, "month");
+    if (!minMonth || !maxMonth) return { ok: true, years: [] };
+    const start = Number(minMonth.slice(0, 4));
+    const end = Number(maxMonth.slice(0, 4));
+    const low = Math.min(start, end);
+    const high = Math.max(start, end);
+    const years = [String(low)];
+    for (let year = low + 1; year < high; year += 1) {
+      const probe = await transport("GET", buildYearProbeUrl(origin, String(year)), headers, null);
+      const month = firstColumn(probe.status, probe.raw, "month");
+      if (month && month.startsWith(`${year}-`)) years.push(String(year));
+    }
+    if (high !== low) years.push(String(high));
+    return { ok: true, years };
+  } catch (error) {
+    if (error instanceof SalesReadError) return { ok: false, reason: "unavailable" };
+    console.error("daily_person_store_sales years read failed");
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/** 最晚的按日日期（YYYY-MM-DD）。role 不是 owner 时不读。 */
+export async function readLatestDailyDay(input: {
+  role: string | null;
+  env?: Record<string, string | undefined>;
+  transport?: SalesTransport;
+}): Promise<{ ok: true; day: string | null } | { ok: false; reason: "forbidden" | "unavailable" }> {
+  if (input.role !== "owner") return { ok: false, reason: "forbidden" };
+  try {
+    const env = input.env ?? process.env;
+    const { origin } = readCredentials(env);
+    const day = await readColumn({
+      env,
+      transport: input.transport,
+      url: buildLatestDayUrl(origin),
+      key: "day",
+    });
+    return { ok: true, day: day && /^\d{4}-\d{2}-\d{2}/.test(day) ? day.slice(0, 10) : null };
+  } catch (error) {
+    if (error instanceof SalesReadError) return { ok: false, reason: "unavailable" };
+    console.error("daily_person_store_sales day read failed");
     return { ok: false, reason: "unavailable" };
   }
 }

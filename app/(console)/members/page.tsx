@@ -1,5 +1,6 @@
 import BusinessAccessToggles from "@/components/BusinessAccessToggles";
 import MemberInvites from "@/components/MemberInvites";
+import MemberRoleSelect from "@/components/MemberRoleSelect";
 import { getCurrentUser, getAllMembers, getMemberInvites, getMyBusinesses, ROLE_LABEL, type Profile } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
         合伙人（<span className="en">partner</span>）
       </>
     ),
-    can: "被授权板块的经营汇总：仪表盘、报表（含工资成本、净利暂定）、两店对比、刷新状态。",
+    can: "被授权板块的经营汇总：仪表盘、报表（含工资成本、净利暂定）、多店对比、刷新状态。",
     cannot: "成员管理只读；未授权板块不可见、不可直进；不能改数据。",
   },
   {
@@ -34,7 +35,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
     ),
     can: (
       <>
-        被授权板块的运营数据：单量、分润、上门、单均（<span className="en">v_ops_metrics</span> 口径）。
+        被授权板块的单量、分润、上门和单均。
       </>
     ),
     cannot: "工资成本、净利等敏感数据不可见（数据层隔离）；未授权板块不可进；成员列表不可见。",
@@ -59,13 +60,14 @@ export default async function MembersPage() {
   const isOwner = user.role === "owner";
   // 指令133 A2 瀑布：成员与待邀请两路独立（仅依赖 user），由串行改并行一层；
   // Nav 的板块查询同批预热请求级缓存。非老板分支仍以空结果占位、不发查询。
-  const [membersRes, invitesRes] = await Promise.all([
+  const [membersRes, invitesRes, businessRes] = await Promise.all([
     isOwner
       ? getAllMembers()
       : Promise.resolve({ members: [] as Profile[], accessByUser: {} as Record<string, string[]>, fromDb: false }),
     isOwner ? getMemberInvites(user) : Promise.resolve({ invites: [], tableReady: true }),
     getMyBusinesses(user),
   ]);
+  const businesses = businessRes.businesses;
   const { members, accessByUser, fromDb } = membersRes;
   const showDemoMembers = isOwner && user.demo && members.length === 0;
   // 指令59 A6：待邀请名单仅老板拉取与渲染（合伙人/店员整节不渲染）。
@@ -77,7 +79,7 @@ export default async function MembersPage() {
 
   return (
     <>
-      <main className="container">
+      <main className="container members-page">
         <div className="eyebrow">
           <span className="en">MEMBERS</span>
           <span className="eyebrow-cn">成员与权限</span>
@@ -137,15 +139,18 @@ export default async function MembersPage() {
                   {DEMO_MEMBERS.map((m) => (
                     <tr key={m.id}>
                       <td>{m.display_name}</td>
-                      <td>{ROLE_LABEL[m.role]}</td>
                       <td>
-                        <span className="en">{m.store_scope}</span>
+                        <MemberRoleSelect userId={m.id} role={m.role} demo self={false} />
+                      </td>
+                      <td>
+                        {m.store_scope === "all" ? "全部门店" : m.store_scope}
                       </td>
                       <td className="access-cell">
                         <BusinessAccessToggles
                           userId={m.id}
                           initialGranted={DEMO_GRANTS[m.id] ?? []}
                           demo
+                          businesses={businesses}
                         />
                       </td>
                     </tr>
@@ -164,21 +169,7 @@ export default async function MembersPage() {
                 ? "暂无成员记录。"
                 : "暂无成员记录：按下方步骤建号后在此列示。"}
             </p>
-            <ol className="steps">
-              <li>
-                <span className="en">Supabase</span> 控制台 → <span className="en">Authentication</span> →{" "}
-                <span className="en">Users</span>，用成员邮箱建号或发邀请。
-              </li>
-              <li>
-                首次登录自动生成 <span className="en">profiles</span>（默认 <span className="en">staff</span>）。
-              </li>
-              <li>
-                <span className="en">Table Editor</span> → <span className="en">profiles</span> 改{" "}
-                <span className="en">role</span> 与 <span className="en">store_scope</span>。
-              </li>
-              <li>回本页为成员勾选业务板块授权（勾选即保存）。</li>
-              <li>成员重新登录后按新角色与授权显示。</li>
-            </ol>
+            <p className="page-desc">成员登录后会出现在这里，可直接改角色和业务授权。</p>
           </div>
         ) : (
           <div className="card table-wrap">
@@ -188,18 +179,17 @@ export default async function MembersPage() {
                   <th>显示名</th>
                   <th>角色</th>
                   <th>门店范围</th>
-                  <th className="access-cell">业务授权（勾选）</th>
-                  <th>用户 ID</th>
+                  <th className="access-cell">业务授权</th>
                 </tr>
               </thead>
               <tbody>
                 {members.map((m) => (
                   <tr key={m.id}>
                     <td>{m.display_name ?? "—"}</td>
-                    <td>{ROLE_LABEL[m.role]}</td>
                     <td>
-                      <span className="en">{m.store_scope}</span>
+                      <MemberRoleSelect userId={m.id} role={m.role} demo={user.demo} self={m.id === user.id} />
                     </td>
+                    <td>{m.store_scope === "all" ? "全部门店" : m.store_scope}</td>
                     <td className="access-cell">
                       {m.role === "owner" ? (
                         <span className="demo-note">老板：全部板块（不受勾选限制）</span>
@@ -208,10 +198,10 @@ export default async function MembersPage() {
                           userId={m.id}
                           initialGranted={accessByUser[m.id] ?? []}
                           demo={user.demo}
+                          businesses={businesses}
                         />
                       )}
                     </td>
-                    <td>{m.id}</td>
                   </tr>
                 ))}
               </tbody>
@@ -229,6 +219,7 @@ export default async function MembersPage() {
               demo={user.demo}
               tableReady={tableReady}
               userId={user.id}
+              businesses={businesses}
             />
           </>
         ) : null}

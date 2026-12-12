@@ -5,8 +5,9 @@ import loadable from "next/dynamic";
 const StoreCostManager = loadable(() => import("@/components/StoreCostManager"), {
   loading: () => <div className="skel skel-block" aria-hidden="true" />,
 });
-import { getCurrentUser, getStoreCosts, getStoreContracts, type StoreCost, type StoreContract } from "@/lib/data";
+import { getCurrentUser, getStoreCosts, getStoreContracts, getStores, type StoreCost, type StoreContract } from "@/lib/data";
 import { STORE_LABEL, COST_TYPE_LABEL, type CostType } from "@/lib/stores";
+import { listOperatingStores, type NamedStore } from "@/lib/store-catalog";
 import { money2 } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +25,17 @@ export default async function StoreCostsPage() {
     redirect("/?denied=costs");
   }
   // 指令133 A2 瀑布：成本与合同两路独立，由串行 2 层改 Promise.all 一层。
-  const [costs, contracts] = await Promise.all([getStoreCosts(user), getStoreContracts(user)]);
+  const [costs, contracts, dbStores] = await Promise.all([getStoreCosts(user), getStoreContracts(user), getStores(user)]);
   const isOwner = user.role === "owner";
+  const stores = listOperatingStores({
+    roster: dbStores.length > 0 ? dbStores : [
+      { id: "wanda", name: STORE_LABEL.wanda },
+      { id: "friendship", name: STORE_LABEL.friendship },
+    ],
+    costScopes: costs.map((cost) => cost.scope),
+    pinFirst: ["wanda", "friendship"],
+    includeIdleRoster: true,
+  });
 
   // 按月分组（新→旧），组内给出两店分项与当月合计
   const months = [...new Set(costs.map((c) => c.month))].sort().reverse();
@@ -39,7 +49,7 @@ export default async function StoreCostsPage() {
         </div>
         <h1 className="page-title">门店成本</h1>
         <p className="page-desc">
-          两店分月成本（房租 / 水电 / 其他）{isOwner ? "，可录入与修改" : "，只读"}。
+          各店分月成本（房租 / 水电 / 其他）{isOwner ? "，可录入与修改" : "，只读"}。
           已录入成本进入仪表盘净利核算，未录入的类型未取得、不计入。
           {user.demo ? " 当前为演示模式，表单仅本地演示。" : ""}
         </p>
@@ -47,7 +57,7 @@ export default async function StoreCostsPage() {
         <h2 className="section-title">合同台账</h2>
         {contracts.length === 0 ? (
           <div className="card">
-            <p className="empty">暂无合同记录：两店合同要点录入后在此列示。</p>
+            <p className="empty">暂无合同记录：门店合同要点录入后在此列示。</p>
           </div>
         ) : (
           <div className="biz-grid" style={{ marginBottom: 8 }}>
@@ -60,17 +70,17 @@ export default async function StoreCostsPage() {
         <h2 className="section-title">月度成本</h2>
         {isOwner ? (
           <div className="card">
-            <StoreCostManager initialCosts={costs} demo={user.demo} userId={user.id} />
+            <StoreCostManager initialCosts={costs} demo={user.demo} userId={user.id} stores={stores} />
           </div>
         ) : (
-          <div className="card">{costs.length === 0 ? <EmptyCosts /> : <CostTables costs={costs} months={months} />}</div>
+          <div className="card">{costs.length === 0 ? <EmptyCosts /> : <CostTables costs={costs} months={months} stores={stores} />}</div>
         )}
 
         {isOwner && costs.length > 0 ? (
           <>
-            <h2 className="section-title">按月汇总（两店）</h2>
+            <h2 className="section-title">按月汇总</h2>
             <div className="card">
-              <CostTables costs={costs} months={months} />
+              <CostTables costs={costs} months={months} stores={stores} />
             </div>
           </>
         ) : null}
@@ -88,9 +98,9 @@ function ContractCard({ contract: c }: { contract: StoreContract }) {
   const breakdown = Object.entries(c.fee_breakdown ?? {});
   return (
     <div className="biz-card contract-card">
-      <div className="biz-en">{c.scope === "wanda" ? "WANDA" : "FRIENDSHIP"} · CONTRACT</div>
+      <div className="biz-en">{c.scope === "wanda" ? "WANDA" : c.scope === "friendship" ? "FRIENDSHIP" : "STORE"} · CONTRACT</div>
       <div className="biz-name" style={{ fontSize: 24 }}>
-        {STORE_LABEL[c.scope]}
+        {STORE_LABEL[c.scope] ?? c.scope}
       </div>
       <p className="biz-summary" style={{ marginTop: 6 }}>
         {c.title}
@@ -141,7 +151,7 @@ function ContractCard({ contract: c }: { contract: StoreContract }) {
   );
 }
 
-function CostTables({ costs, months }: { costs: StoreCost[]; months: string[] }) {
+function CostTables({ costs, months, stores }: { costs: StoreCost[]; months: string[]; stores: NamedStore[] }) {
   return (
     <>
       {months.map((m) => {
@@ -149,8 +159,8 @@ function CostTables({ costs, months }: { costs: StoreCost[]; months: string[] })
         const total = rows.reduce((s, c) => s + c.amount, 0);
         return (
           <div key={m} style={{ marginBottom: 22 }}>
-            <h3 style={{ margin: "0 0 10px", fontSize: 17 }}>
-              {m}（两店合计 {money2(total)} 元）
+            <h3 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 600 }}>
+              {m}（合计 {money2(total)} 元）
             </h3>
             <div className="table-wrap">
               <table className="report">
@@ -164,15 +174,15 @@ function CostTables({ costs, months }: { costs: StoreCost[]; months: string[] })
                   </tr>
                 </thead>
                 <tbody>
-                  {(Object.keys(STORE_LABEL) as (keyof typeof STORE_LABEL)[]).map((scope) => {
+                  {stores.map((store) => {
                     const byType = (t: CostType) =>
-                      rows.find((c) => c.scope === scope && c.cost_type === t)?.amount ?? null;
+                      rows.find((c) => c.scope === store.id && c.cost_type === t)?.amount ?? null;
                     const subtotal = rows
-                      .filter((c) => c.scope === scope)
+                      .filter((c) => c.scope === store.id)
                       .reduce((s, c) => s + c.amount, 0);
                     return (
-                      <tr key={scope}>
-                        <td style={{ textAlign: "left" }}>{STORE_LABEL[scope]}</td>
+                      <tr key={store.id}>
+                        <td style={{ textAlign: "left" }}>{store.name}</td>
                         {COST_TYPES.map((t) => (
                           <td key={t}>{byType(t) === null ? "未录入" : money2(byType(t))}</td>
                         ))}

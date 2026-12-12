@@ -111,7 +111,7 @@ export default function PersonStoreTargetForm({
         <span>人 × 店 × 月</span>
       </div>
       <p className="ov-fold-note ov-target-note">
-        写入回收目标与配件销售额。配件不使用提成，也不按提成的 30% 估算。离职人员的目标不计入达成率。
+        回收按金额，配件按销售额。离职人员不计入达成率。
       </p>
       {monthRows.length === 0 ? (
         <p className="empty" style={{ padding: 0 }}>

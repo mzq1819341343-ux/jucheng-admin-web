@@ -131,7 +131,7 @@ function NavBody({ chrome }: { chrome: ConsoleNavChrome }) {
     ...(showAihuishou
       ? [
           { href: "/business/aihuishou/reports", label: "报表" },
-          { href: "/business/aihuishou/compare", label: "两店对比" },
+          { href: "/business/aihuishou/compare", label: "多店对比" },
         ]
       : []),
     ...(showBizTools

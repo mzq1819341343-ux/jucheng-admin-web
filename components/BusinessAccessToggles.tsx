@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FALLBACK_BUSINESSES } from "@/lib/businesses";
+import { FALLBACK_BUSINESSES, type BusinessDef } from "@/lib/businesses";
 import { runOptimistic } from "@/lib/optimistic";
 import { createBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -16,11 +16,15 @@ export default function BusinessAccessToggles({
   userId,
   initialGranted,
   demo,
+  businesses,
 }: {
   userId: string;
   initialGranted: string[];
   demo: boolean;
+  /** 来自 businesses 表。空列表时退回内置板块，避免勾选区空白。 */
+  businesses?: BusinessDef[];
 }) {
+  const options = businesses && businesses.length > 0 ? businesses : FALLBACK_BUSINESSES;
   const [granted, setGranted] = useState<string[]>(initialGranted);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +65,7 @@ export default function BusinessAccessToggles({
 
   return (
     <div>
-      {FALLBACK_BUSINESSES.map((b) =>
+      {options.map((b) =>
         b.status === "active" ? (
           <label key={b.id} className="access-toggle">
             <input

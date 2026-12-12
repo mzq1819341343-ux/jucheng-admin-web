@@ -43,10 +43,7 @@
   --card-highlight: rgba(255, 255, 255, 0);
   --shadow: 0 1px 2px rgba(20, 32, 51, 0.04), 0 8px 24px rgba(15, 44, 89, 0.06);
   --shadow-lift: 0 12px 32px rgba(15, 44, 89, 0.1);
-  --serif: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
-  /* 楷体优先；本机没有楷体时落到系统中文黑体，避免缺字成方框。
-     末位用 sans-serif：Linux 上 serif 常是只有拉丁字形的字体。 */
-  --kaiti: "KaiTi", "楷体", "Kaiti SC", "STKaiti", "KaiTi_GB2312", "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "微软雅黑", "WenQuanYi Micro Hei", "WenQuanYi Zen Hei", "Droid Sans Fallback", sans-serif;
+  --sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -56,12 +53,14 @@ html, body {
   padding: 0;
   overflow-x: clip; /* 页面本身不出现横向滚动（宽表格在容器内滚动）；clip 不破坏 sticky 顶栏 */
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-family: var(--sans);
   font-size: 16px;
+  font-weight: 400;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
+strong, b { font-weight: 600; }
 body {
   background: var(--bg);
   background-color: var(--bg);
@@ -76,7 +75,7 @@ a { color: var(--text); text-decoration: none; }
 a:hover { text-decoration: none; }
 
 /* 英文统一加粗（指令33）：所有挂 .en 的英文文本节点 */
-.en { font-weight: 700; }
+.en { font-weight: 600; }
 
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(14px); }
@@ -125,11 +124,11 @@ body:has(.app-shell) .site-footer { margin-left: var(--sidebar-w); }
   flex: none;
 }
 .sidebar .brand-name {
-  font-family: var(--serif);
-  font-size: 26px;
-  font-weight: 700;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 600;
   color: var(--sidebar-text);
-  letter-spacing: 4px;
+  letter-spacing: 0.04em;
   line-height: 1.1;
 }
 .sidebar .brand-slogan {
@@ -232,7 +231,7 @@ body:has(.app-shell) .site-footer { margin-left: var(--sidebar-w); }
   flex: none;
 }
 .sidebar .user-role { font-weight: 600; color: var(--sidebar-text); font-size: 14px; }
-.sidebar .user-email { color: var(--sidebar-muted); font-size: 12.5px; word-break: break-all; }
+.sidebar .user-email { color: var(--sidebar-muted); font-size: 13px; word-break: break-all; }
 .sidebar .userbox .btn {
   width: 100%;
   color: var(--sidebar-text);
@@ -270,12 +269,14 @@ body:has(.app-shell) .site-footer { margin-left: var(--sidebar-w); }
   min-height: 44px; /* 触控友好（指令37） */
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   transition: color 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
 }
 .chip:hover { color: var(--text); border-color: var(--gold); }
-.chip-active { background: var(--gold); color: var(--on-gold); border-color: var(--gold); font-weight: 600; }
+.chip-active { background: var(--gold); color: var(--on-gold); border-color: var(--gold); font-weight: 500; }
 .chip-active:hover { color: var(--on-gold); }
 
 /* ---------- layout ---------- */
@@ -290,41 +291,35 @@ body:has(.app-shell) .site-footer { margin-left: var(--sidebar-w); }
    仅总览使用 .no-enter，其余页面与总览内次级卡的阶梯淡入不变。 */
 .container.no-enter { animation: none; }
 h1.page-title {
-  font-size: 40px;
-  font-weight: 800;
+  font-size: 28px;
+  font-weight: 600;
   margin: 0 0 10px;
   color: var(--text);
-  letter-spacing: 1.5px;
+  letter-spacing: 0;
   line-height: 1.25;
 }
-.page-desc { color: var(--muted); margin: 0 0 30px; font-size: 15.5px; }
-.eyebrow {
+.page-desc { color: var(--muted); margin: 0 0 30px; font-size: 14px; }
+.eyebrow { display: none; }
+.eyebrow-legacy {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-bottom: 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 5px;
   color: var(--gold);
 }
 .eyebrow-cn { color: var(--muted); letter-spacing: 3px; font-size: 13px; }
 .section-title {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 600;
   margin: 52px 0 20px;
   color: var(--text);
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.section-title::before {
-  content: "";
-  width: 4px;
-  height: 22px;
-  background: var(--gold);
-  border-radius: 2px;
-  flex: none;
-}
+.section-title::before { content: none; }
 
 /* ---------- KPI ---------- */
 .kpi-row {
@@ -361,9 +356,9 @@ h1.page-title {
 /* 三级层级（指令39 · IBCS）：标签（小而清晰）→ 主数字（绝对主导）→ 单位后缀 / 说明行 */
 .kpi-label { color: var(--label); font-size: 13px; font-weight: 600; line-height: 1.45; margin-bottom: 10px; letter-spacing: 0.04em; }
 .kpi-value {
-  --kpi-fs: clamp(40px, 4.6vw, 64px); /* 流体基准字号：桌面大场、窄屏自动收 */
+  --kpi-fs: 28px;
   font-size: calc(var(--kpi-fs) * var(--kpi-scale, 1)); /* × 长度分档（组件按字符数给） */
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
   font-variant-numeric: tabular-nums;
   line-height: 1.02;
@@ -372,8 +367,8 @@ h1.page-title {
 }
 /* 单位：主数字的基线对齐后缀，与主值同视线（不再缩到角落当小字） */
 .kpi-unit {
-  font-size: 0.36em;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--label);
   margin-left: 0.18em;
   letter-spacing: 0.02em;
@@ -382,7 +377,7 @@ h1.page-title {
 .kpi-negative { color: var(--negative); }
 .kpi-positive { color: var(--green); }
 .net-kpi-card { border-color: var(--gold-dim); }
-.net-kpi-card .kpi-value { --kpi-fs: clamp(52px, 5.2vw, 76px); }
+.net-kpi-card .kpi-value { --kpi-fs: 28px; }
 .net-breakdown-line { display: block; margin-top: 4px; }
 .net-panel, .net-summary-card {
   margin-top: 24px;
@@ -397,7 +392,7 @@ h1.page-title {
   box-shadow: var(--shadow), inset 0 1px 0 var(--card-highlight);
 }
 .net-panel { animation: fadeUp 0.6s 0.18s cubic-bezier(0.22, 0.8, 0.32, 1) backwards; }
-.net-panel-label { color: var(--label); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 10px; }
+.net-panel-label { color: var(--label); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; margin-bottom: 10px; }
 .net-panel-breakdown { display: grid; gap: 0; }
 .net-line {
   display: flex;
@@ -407,21 +402,21 @@ h1.page-title {
   padding: 10px 0;
   border-bottom: 1px solid var(--border-soft);
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 .net-line:last-child { border-bottom: none; }
 .net-line strong { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .net-line .negative-text { color: var(--negative); }
 .kpi-wide { grid-column: span 2; }
 .kpi-hero { background: var(--card); }
-.kpi-hero .kpi-value { --kpi-fs: clamp(56px, 5.6vw + 8px, 80px); }
+.kpi-hero .kpi-value { --kpi-fs: 28px; }
 .sparkline { margin-top: 14px; }
 
 /* ---------- 总览改版（指令51）：英雄 / 紧凑档 / 年回报条 / 折叠成本 ---------- */
-.kpi-card-hero .kpi-value { --kpi-fs: clamp(56px, 5.6vw + 8px, 80px); } /* hero = 现有阶梯最大档 */
+.kpi-card-hero .kpi-value { --kpi-fs: 28px; }
 .kpi-card-sm { padding: 18px 20px 16px; }
 .kpi-card-sm .kpi-label { margin-bottom: 6px; }
-.kpi-card-sm .kpi-value { --kpi-fs: clamp(24px, 2vw, 30px); }
+.kpi-card-sm .kpi-value { --kpi-fs: 20px; }
 .kpi-row-sm { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
 
 .hero-net {
@@ -436,7 +431,7 @@ h1.page-title {
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 .hero-net-label { color: var(--faint); font-size: 14px; font-weight: 600; letter-spacing: 0.16em; margin-bottom: 10px; }
-.hero-net .kpi-value { --kpi-fs: clamp(56px, 5.6vw + 8px, 80px); }
+.hero-net .kpi-value { --kpi-fs: 28px; }
 .hero-net-mom { color: var(--muted); font-size: 14px; margin-top: 12px; }
 
 .annual-strip {
@@ -450,11 +445,11 @@ h1.page-title {
   border: 1px solid var(--border-soft);
   border-radius: 12px;
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 14px;
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
-.annual-strip strong { color: var(--text); font-size: 17px; font-variant-numeric: tabular-nums; }
-.annual-strip .annual-note { font-size: 12.5px; color: var(--faint); }
+.annual-strip strong { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+.annual-strip .annual-note { font-size: 13px; color: var(--faint); }
 
 .cost-details {
   margin-top: 16px;
@@ -471,7 +466,7 @@ h1.page-title {
   display: flex;
   align-items: center;
   min-height: 48px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--label);
 }
@@ -490,7 +485,7 @@ h1.page-title {
   gap: 8px 20px;
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 .target-row-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .target-bar { height: 6px; border-radius: 3px; background: var(--border-soft); margin-top: 8px; overflow: hidden; }
@@ -498,10 +493,10 @@ h1.page-title {
 
 /* 业务卡小数字（指令51：一句话 + 最多三个小数字） */
 .biz-nums { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 16px; }
-.biz-num b { display: block; font-size: 19px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.3; }
-.biz-num span { font-size: 12.5px; color: var(--faint); }
+.biz-num b { display: block; font-size: 20px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.biz-num span { font-size: 13px; color: var(--faint); }
 .biz-card-weak { padding: 26px 28px 22px; }
-.biz-card-weak .biz-name { font-size: 23px; }
+.biz-card-weak .biz-name { font-size: 24px; }
 .biz-card-weak .biz-summary { margin-top: 8px; }
 
 /* 首页动效降噪（指令51）：.calm 容器内区块取消逐个入场动画与悬停抬升，
@@ -536,9 +531,9 @@ a.biz-card:hover {
 }
 .biz-card-off { opacity: 0.52; filter: grayscale(0.35); cursor: not-allowed; }
 .biz-en { color: var(--faint); font-size: 12px; letter-spacing: 5px; }
-.biz-name { font-size: 30px; font-weight: 800; color: var(--text); margin-top: 8px; letter-spacing: 1px; }
-.biz-summary { color: var(--muted); font-size: 15px; margin-top: 14px; line-height: 1.65; }
-.biz-cta { color: var(--gold); font-weight: 700; margin-top: 20px; font-size: 15px; }
+.biz-name { font-size: 28px; font-weight: 600; color: var(--text); margin-top: 8px; letter-spacing: 0; }
+.biz-summary { color: var(--muted); font-size: 14px; margin-top: 14px; line-height: 1.65; }
+.biz-cta { color: var(--gold); font-weight: 600; margin-top: 20px; font-size: 14px; }
 .biz-badge {
   display: inline-block;
   margin-top: 20px;
