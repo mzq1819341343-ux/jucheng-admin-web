@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Profile } from "@/lib/data";
-import type { StoreScope } from "@/lib/stores";
-import { STORE_LABEL } from "@/lib/stores";
+import type { NamedStore } from "@/lib/store-catalog";
+import { labelStore } from "@/lib/store-catalog";
+import { matchStoreScope } from "@/lib/store-admin";
 import { money2 } from "@/lib/format";
 import { createBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -17,7 +18,7 @@ interface ImportRow {
   identifier: string;
   month: string;
   scopeText: string;
-  scope: StoreScope | null;
+  scope: string | null;
   baseAmount: number | null;
   commissionAmount: number | null;
   deductionAmount: number | null;
@@ -76,11 +77,8 @@ function parseAmount(raw: string): number | null {
   return Number.isFinite(n) ? n : Number.NaN;
 }
 
-function normalizeScope(raw: string): StoreScope | null {
-  const v = raw.trim().toLowerCase();
-  if (v === "wanda" || v.includes("万达")) return "wanda";
-  if (v === "friendship" || v.includes("友谊")) return "friendship";
-  return null;
+function normalizeScope(raw: string, stores: readonly NamedStore[]): string | null {
+  return matchStoreScope(raw, stores);
 }
 
 function isHeader(cells: string[]): boolean {
@@ -99,10 +97,12 @@ export default function SalaryMonthlyImporter({
   members,
   demo,
   userId,
+  stores = [],
 }: {
   members: Profile[];
   demo: boolean;
   userId: string | null;
+  stores?: NamedStore[];
 }) {
   const router = useRouter();
   const [csvText, setCsvText] = useState("");
@@ -130,7 +130,7 @@ export default function SalaryMonthlyImporter({
       const identifier = (cells[0] ?? "").trim();
       const month = (cells[1] ?? "").trim();
       const scopeText = (cells[2] ?? "").trim();
-      const scope = normalizeScope(scopeText);
+      const scope = normalizeScope(scopeText, stores);
       const baseAmount = parseAmount(cells[3] ?? "");
       const commissionAmount = parseAmount(cells[4] ?? "");
       const deductionAmount = parseAmount(cells[5] ?? "");
@@ -140,7 +140,7 @@ export default function SalaryMonthlyImporter({
 
       if (!identifier) errors.push("员工标识为空");
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) errors.push("月份格式应为 YYYY-MM");
-      if (!scope) errors.push("门店应为 wanda / friendship（或万达 / 友谊）");
+      if (!scope) errors.push("门店对不上现有门店");
       if (baseAmount !== null && Number.isNaN(baseAmount)) errors.push("底薪不是数字");
       if (commissionAmount !== null && Number.isNaN(commissionAmount)) errors.push("提成不是数字");
       if (deductionAmount !== null && Number.isNaN(deductionAmount)) errors.push("扣款不是数字");
@@ -171,7 +171,7 @@ export default function SalaryMonthlyImporter({
         status: structuralError ? "invalid" : demo ? "demo" : matched ? "ready" : "unmatched",
       } satisfies ImportRow;
     });
-  }, [csvText, demo, memberByIdentifier]);
+  }, [csvText, demo, memberByIdentifier, stores]);
 
   const readyRows = rows.filter((r) => r.status === "ready");
   const invalidCount = rows.filter((r) => r.status === "invalid").length;
@@ -310,7 +310,7 @@ export default function SalaryMonthlyImporter({
                       </div>
                     </td>
                     <td>{r.month || "—"}</td>
-                    <td>{r.scope ? STORE_LABEL[r.scope] : r.scopeText || "—"}</td>
+                    <td>{r.scope ? labelStore(r.scope, stores) : r.scopeText || "—"}</td>
                     <td>{money2(r.baseAmount)}</td>
                     <td>{money2(r.commissionAmount)}</td>
                     <td>{money2(r.deductionAmount)}</td>

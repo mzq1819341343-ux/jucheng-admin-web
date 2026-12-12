@@ -24,6 +24,7 @@ import {
 import {
   getSiteTargets as getSiteTargetsImpl,
   getStores as getStoresImpl,
+  getStoreBoard as getStoreBoardImpl,
   getMonthlySalesTargets as getMonthlySalesTargetsImpl,
   getSalaryRules as getSalaryRulesImpl,
   getEmployees as getEmployeesImpl,
@@ -54,6 +55,7 @@ export const getFetchRefreshMarker = cache(getFetchRefreshMarkerImpl);
 
 export const getSiteTargets = cache(getSiteTargetsImpl);
 export const getStores = cache(getStoresImpl);
+export const getStoreBoard = cache(getStoreBoardImpl);
 export const getMonthlySalesTargets = cache(getMonthlySalesTargetsImpl);
 export const getSalaryRules = cache(getSalaryRulesImpl);
 export const getEmployees = cache(getEmployeesImpl);

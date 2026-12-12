@@ -171,6 +171,11 @@ function NavBody({ chrome }: { chrome: ConsoleNavChrome }) {
           </NavFolder>
         </NavFolder>
         <div className="menu-rule" aria-hidden="true" />
+        {role === "owner" ? (
+          <NavLink href="/stores" pathname={pathname}>
+            门店
+          </NavLink>
+        ) : null}
         <NavLink href="/status" pathname={pathname}>
           数据状态
         </NavLink>

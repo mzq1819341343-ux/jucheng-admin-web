@@ -9,13 +9,23 @@ import { realMode, type CurrentUser } from "./data-core";
 // 这里再按角色分发查询，双保险。演示模式一律返回空（页面用本地状态演示表单）。
 // ============================================================
 // 门店 / 成本类型在 lib/stores（客户端安全模块）；此处 import 供本文件接口使用并转发导出
+import { FALLBACK_BUSINESSES } from "./businesses";
 import { STORE_LABEL, COST_TYPE_LABEL, STORE_SHORT_LABEL, type StoreScope, type CostType } from "./stores";
+import {
+  STORE_FORBIDDEN,
+  STORE_SAVE_UNAVAILABLE,
+  demoStoreRows,
+  loadStoreTable,
+  openStoreOptions,
+  sortStoreRows,
+  type BusinessChoice,
+  type StoreRow,
+} from "./store-admin";
 import { EXPENSE_SCOPE_LABEL, type ExpenseScope, type ExpenseStatus } from "./expenses";
 import { money2 } from "./format";
 import { EMPLOYEE_COLUMNS, coerceEmployeeRow, sortEmployees, type EmployeeRow } from "./employees";
 import {
   coerceMonthlySalesTarget,
-  coerceStoreOption,
   isMissingMonthlySalesTargetsError,
   MONTHLY_SALES_TARGETS_TABLE,
   type MonthlySalesTarget,
@@ -137,22 +147,83 @@ return [];
 }
 
 /**
- * stores 主键与名称。读不到时返回空，调用方再用本库已知的两家店 id，不编外部门店。
+ * 还在营业的门店。新字段读不到时仍返回店名；已停用的店不进选择名单。
+ * 读不到时返回空，调用方再用本库已知的两家店，不编外部门店。
  */
 export async function getStores(user: CurrentUser): Promise<StoreOption[]> {
   if (!realMode(user)) return [];
   try {
     const supabase = await createServerSupabase();
-    const { data, error } = await supabase.from("stores").select("id, name").order("name", { ascending: true });
-    if (error || !data) return [];
-    const rows: StoreOption[] = [];
-    for (const item of data) {
-      const row = coerceStoreOption(item);
-      if (row) rows.push(row);
-    }
-    return rows;
+    const read = await loadStoreTable((columns) => supabase.from("stores").select(columns));
+    return openStoreOptions(read.rows);
   } catch {
     return [];
+  }
+}
+
+export interface StoreBoard {
+  canSave: boolean;
+  notice: string | null;
+  stores: StoreRow[];
+  businesses: BusinessChoice[];
+}
+
+function fallbackBusinessChoices(): BusinessChoice[] {
+  return FALLBACK_BUSINESSES.map((item) => ({ id: item.id, name: item.name }));
+}
+
+async function readBusinessChoices(user: CurrentUser): Promise<BusinessChoice[]> {
+  if (!realMode(user)) return fallbackBusinessChoices();
+  try {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.from("businesses").select("id, name, sort").order("sort", { ascending: true });
+    if (error || !data) return fallbackBusinessChoices();
+    const rows: BusinessChoice[] = [];
+    for (const item of data) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as { id?: unknown; name?: unknown };
+      if (typeof row.id !== "string" || row.id.trim() === "") continue;
+      if (typeof row.name !== "string" || row.name.trim() === "") continue;
+      rows.push({ id: row.id.trim(), name: row.name.trim() });
+    }
+    return rows.length > 0 ? rows : fallbackBusinessChoices();
+  } catch {
+    return fallbackBusinessChoices();
+  }
+}
+
+/** 老板维护门店。新字段或写入权限还没有时，只给出已有门店和一句说明。 */
+export async function getStoreBoard(user: CurrentUser): Promise<StoreBoard> {
+  if (user.role !== "owner") {
+    return { canSave: false, notice: STORE_FORBIDDEN, stores: [], businesses: [] };
+  }
+  if (!realMode(user)) {
+    return {
+      canSave: false,
+      notice: STORE_SAVE_UNAVAILABLE,
+      stores: sortStoreRows(demoStoreRows()),
+      businesses: await readBusinessChoices(user),
+    };
+  }
+  try {
+    const supabase = await createServerSupabase();
+    const [read, businesses] = await Promise.all([
+      loadStoreTable((columns) => supabase.from("stores").select(columns)),
+      readBusinessChoices(user),
+    ]);
+    return {
+      canSave: read.columnsReady,
+      notice: read.columnsReady ? null : STORE_SAVE_UNAVAILABLE,
+      stores: sortStoreRows(read.rows),
+      businesses,
+    };
+  } catch {
+    return {
+      canSave: false,
+      notice: STORE_SAVE_UNAVAILABLE,
+      stores: [],
+      businesses: await readBusinessChoices(user),
+    };
   }
 }
 

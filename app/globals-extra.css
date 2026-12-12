@@ -1659,3 +1659,28 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   .overview-page .ov-split,
   .overview-page .ov-rank { grid-template-columns: 1fr; }
 }
+
+.store-board { display: grid; gap: 16px; margin-bottom: 16px; }
+.store-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.store-card-head h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3; }
+.store-status { color: var(--muted); font-size: 14px; }
+.store-status.is-closed { color: var(--negative); }
+.store-meta { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.store-card-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; }
+.store-rename { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; flex: 1 1 280px; }
+.store-rename .field { flex: 1 1 180px; margin-bottom: 0; }
+.store-close { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 720px) {
+  .store-card-actions,
+  .store-rename,
+  .store-close { flex-direction: column; align-items: stretch; }
+  .store-card-actions .btn,
+  .store-rename .btn,
+  .store-close .btn { width: 100%; }
+}
