@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ExpenseClaim, Role } from "@/lib/data";
 import { EXPENSE_SCOPE_LABEL, isOverdueUnreimbursed, EXPENSE_OVERDUE_DAYS, type ExpenseScope, type ExpenseStatus } from "@/lib/expenses";
+import type { NamedStore } from "@/lib/store-catalog";
+import { isExcludedStore } from "@/lib/store-catalog";
 import { money2 } from "@/lib/format";
 import { shanghaiDate } from "@/lib/salary-realtime";
 import { downloadExcel } from "@/lib/excel";
@@ -23,6 +25,11 @@ function localMode(claim: ExpenseClaim | null, demo: boolean): boolean {
   return demo || !isSupabaseConfigured() || !claim || claim.id.startsWith("local-") || claim.id.startsWith("demo-");
 }
 
+function expenseScopeLabel(scope: string, stores: readonly NamedStore[]): string {
+  if (scope === "company" || scope === "wanda" || scope === "friendship") return EXPENSE_SCOPE_LABEL[scope];
+  return stores.find((store) => store.id === scope)?.name ?? "门店";
+}
+
 export default function ExpenseManager({
   initialClaims,
   demo,
@@ -30,6 +37,7 @@ export default function ExpenseManager({
   userId,
   claimantName,
   initialStatusFilter = "all",
+  stores = [],
 }: {
   initialClaims: ExpenseClaim[];
   demo: boolean;
@@ -38,6 +46,7 @@ export default function ExpenseManager({
   claimantName: string | null;
   /** 指令55-3：总览提醒条直达时初始状态筛选（?status=unreimbursed）。 */
   initialStatusFilter?: "all" | ExpenseStatus;
+  stores?: NamedStore[];
 }) {
   const currentUserKey = userId ?? DEMO_OWN_ID;
   const router = useRouter();
@@ -70,7 +79,14 @@ export default function ExpenseManager({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("其他");
   const [amount, setAmount] = useState("");
-  const [scope, setScope] = useState<ExpenseScope>("company");
+  const [scope, setScope] = useState("company");
+  const storeChoices =
+    stores.filter((store) => !isExcludedStore(store.id) && !isExcludedStore(store.name)).length > 0
+      ? stores.filter((store) => !isExcludedStore(store.id) && !isExcludedStore(store.name))
+      : [
+          { id: "wanda", name: EXPENSE_SCOPE_LABEL.wanda },
+          { id: "friendship", name: EXPENSE_SCOPE_LABEL.friendship },
+        ];
   const [claimant, setClaimant] = useState(claimantName ?? "");
   const [status, setStatus] = useState<ExpenseStatus>("unreimbursed");
   const [note, setNote] = useState("");
@@ -128,7 +144,7 @@ export default function ExpenseManager({
       c.title,
       c.category || "其他",
       Number(c.amount ?? 0).toFixed(2),
-      c.scope ? EXPENSE_SCOPE_LABEL[c.scope] : "",
+      c.scope ? expenseScopeLabel(c.scope, storeChoices) : "",
       c.claimant_name ?? "",
       c.status === "reimbursed" ? "已报销" : "未报销",
       c.note ?? "",
@@ -208,7 +224,7 @@ export default function ExpenseManager({
       title: title.trim(),
       category: category.trim() || "其他",
       amount: amt,
-      scope,
+      scope: scope as ExpenseScope,
       claimant_name: claimant.trim() || null,
       status,
       reimbursed_at: status === "reimbursed" ? now : null,
@@ -373,10 +389,13 @@ export default function ExpenseManager({
         <div className="form-row">
           <div className="field">
             <label htmlFor="expense-scope">归属</label>
-            <select id="expense-scope" value={scope} onChange={(e) => setScope(e.target.value as ExpenseScope)}>
+            <select id="expense-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
               <option value="company">{EXPENSE_SCOPE_LABEL.company}</option>
-              <option value="wanda">{EXPENSE_SCOPE_LABEL.wanda}</option>
-              <option value="friendship">{EXPENSE_SCOPE_LABEL.friendship}</option>
+              {storeChoices.map((store) => (
+                <option key={store.id} value={store.id}>
+                  {expenseScopeLabel(store.id, storeChoices)}
+                </option>
+              ))}
             </select>
           </div>
           <div className="field">
@@ -512,7 +531,7 @@ export default function ExpenseManager({
                   </td>
                   <td>{claim.category}</td>
                   <td>{money2(claim.amount)}</td>
-                  <td>{claim.scope ? EXPENSE_SCOPE_LABEL[claim.scope] : "—"}</td>
+                  <td>{claim.scope ? expenseScopeLabel(claim.scope, storeChoices) : "—"}</td>
                   <td>{claim.claimant_name ?? (claim.created_by ? "—" : "系统种子")}</td>
                   <td>
                     <span className={`status-badge ${claim.status === "reimbursed" ? "is-done" : "is-pending"}`}>

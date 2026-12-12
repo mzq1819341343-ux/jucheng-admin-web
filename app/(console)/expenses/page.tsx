@@ -14,6 +14,7 @@ import {
   getCurrentUser,
   getExpenseClaims,
   getExpenseMonthlyAgg,
+  getStores,
   aggregateExpenseClaims,
   type ExpenseMonthlyAgg,
 } from "@/lib/data";
@@ -117,7 +118,7 @@ export default async function ExpensesPage({
     );
   }
 
-  const claims = await getExpenseClaims(user);
+  const [claims, stores] = await Promise.all([getExpenseClaims(user), getStores(user)]);
   const agg = aggregateExpenseClaims(claims);
   const currentMonth = shanghaiYearMonth();
   const latestMonth = agg[0]?.month ?? currentMonth;
@@ -156,6 +157,7 @@ export default async function ExpensesPage({
             userId={user.id}
             claimantName={user.displayName ?? user.email}
             initialStatusFilter={initialStatusFilter}
+            stores={stores}
           />
         </div>
       </main>

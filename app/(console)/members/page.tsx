@@ -13,7 +13,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
         老板（<span className="en">owner</span>）
       </>
     ),
-    can: "全部页面与汇总；成员管理（建号、改角色、按板块授权）；数据导入与抓取配置。",
+    can: "全部页面与汇总；成员管理（建号、改角色、按板块授权）；门店管理（新增、改名、停用）；数据导入与抓取配置。",
     cannot: "无（个人工资明细本站不入库，老板也看不到）。",
   },
   {

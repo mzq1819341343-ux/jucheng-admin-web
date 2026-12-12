@@ -37,6 +37,13 @@ export function knownStoreName(id: string): string | null {
   return null;
 }
 
+/** 已有两家店的显示名保持不变；名单里的新店用自己的店名。 */
+export function labelStore(id: string, roster?: readonly NamedStore[] | null): string {
+  const named = roster?.find((store) => store.id === id)?.name?.trim();
+  if (named && !isExcludedStore(named)) return named;
+  return knownStoreName(id) ?? "门店";
+}
+
 /**
  * pinFirst 里、并且在名单或数据中的店保持给定顺序（对比页友谊在左、报表页万达在左）。
  * 其余在名单里的店保持名单原顺序。只出现在数据里的店按名字排在后面。

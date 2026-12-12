@@ -25,8 +25,9 @@ import {
   getAllMembers,
   getSalaryDetailImport,
   getMetrics,
+  getStores,
 } from "@/lib/data";
-import { STORE_LABEL } from "@/lib/stores";
+import { labelStore } from "@/lib/store-catalog";
 import { money, money2 } from "@/lib/format";
 import { salaryDashboardVisible } from "@/lib/salary-dashboard";
 
@@ -124,12 +125,13 @@ async function PublicSalaryRule({ user }: { user: Awaited<ReturnType<typeof getC
 }
 
 async function OwnerSalary({ user }: { user: Awaited<ReturnType<typeof getCurrentUser>> }) {
-  const [rules, rows, { members }, detailRows, combined] = await Promise.all([
+  const [rules, rows, { members }, detailRows, combined, stores] = await Promise.all([
     getSalaryRules(user),
     getAllSalaryMonthly(user),
     getAllMembers(),
     getSalaryDetailImport(user),
     getMetrics("combined", user.role),
+    getStores(user),
   ]);
   const nameById = new Map(members.map((m) => [m.id, m.display_name ?? "—"]));
 
@@ -152,7 +154,7 @@ async function OwnerSalary({ user }: { user: Awaited<ReturnType<typeof getCurren
         <div className="salary-fold-body">
           <h2 className="section-title">月度工资导入</h2>
           <div className="card">
-            <SalaryMonthlyImporter members={members} demo={user.demo} userId={user.id} />
+            <SalaryMonthlyImporter members={members} demo={user.demo} userId={user.id} stores={stores} />
           </div>
 
           <h2 className="section-title">员工月度工资</h2>
@@ -179,7 +181,7 @@ async function OwnerSalary({ user }: { user: Awaited<ReturnType<typeof getCurren
                       <tr key={r.id}>
                         <td>{r.month}</td>
                         <td style={{ textAlign: "left" }}>{nameById.get(r.user_id) ?? "—"}</td>
-                        <td>{STORE_LABEL[r.scope]}</td>
+                        <td>{labelStore(r.scope, stores)}</td>
                         <td>{money2(r.base_amount)}</td>
                         <td>{money2(r.commission_amount)}</td>
                         <td>{money2(r.deduction_amount)}</td>
@@ -347,7 +349,7 @@ function SalaryDetailSection({
 }
 
 async function PartnerSalary({ user }: { user: Awaited<ReturnType<typeof getCurrentUser>> }) {
-  const agg = await getSalaryStoreAgg(user);
+  const [agg, stores] = await Promise.all([getSalaryStoreAgg(user), getStores(user)]);
   return (
     <details className="salary-fold">
       <summary>门店月度汇总</summary>
@@ -372,7 +374,7 @@ async function PartnerSalary({ user }: { user: Awaited<ReturnType<typeof getCurr
                   {agg.map((a) => (
                     <tr key={`${a.scope}-${a.month}`}>
                       <td>{a.month}</td>
-                      <td>{STORE_LABEL[a.scope]}</td>
+                      <td>{labelStore(a.scope, stores)}</td>
                       <td>{a.headcount}</td>
                       <td>{money2(a.total_net)}</td>
                       <td>{money2(a.total_base)}</td>
@@ -390,7 +392,7 @@ async function PartnerSalary({ user }: { user: Awaited<ReturnType<typeof getCurr
 }
 
 async function StaffSalary({ user }: { user: Awaited<ReturnType<typeof getCurrentUser>> }) {
-  const rows = await getMySalary(user);
+  const [rows, stores] = await Promise.all([getMySalary(user), getStores(user)]);
   const latest = rows[0];
 
   if (!latest) {
@@ -406,7 +408,7 @@ async function StaffSalary({ user }: { user: Awaited<ReturnType<typeof getCurren
       <div className="kpi-row">
         <div className="kpi-card">
           <div className="kpi-label">
-            本月实发（{latest.month}，{STORE_LABEL[latest.scope]}）
+            本月实发（{latest.month}，{labelStore(latest.scope, stores)}）
           </div>
           <KpiValue value={money(latest.net_amount)} unit="元" />
         </div>
@@ -436,7 +438,7 @@ async function StaffSalary({ user }: { user: Awaited<ReturnType<typeof getCurren
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td>{r.month}</td>
-                    <td>{STORE_LABEL[r.scope]}</td>
+                    <td>{labelStore(r.scope, stores)}</td>
                     <td>{money2(r.base_amount)}</td>
                     <td>{money2(r.commission_amount)}</td>
                     <td>{money2(r.deduction_amount)}</td>
