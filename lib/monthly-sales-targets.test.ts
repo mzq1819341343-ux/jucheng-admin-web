@@ -195,7 +195,11 @@ describe("overview does not draw a daily curve", () => {
     assert.equal(help.includes("老板在总览设定"), false);
     assert.equal(help.includes("老板在总览用 site_targets"), false);
     assert.equal(reports.includes("老板在总览设定"), false);
-    assert.match(help, /monthly_sales_targets/);
+    assert.equal(help.includes("monthly_sales_targets"), false);
+    assert.equal(help.includes("site_targets"), false);
+    assert.equal(help.includes("指令45"), false);
+    assert.match(help, /全站月目标/);
+    assert.match(help, /按人、按店、按月/);
     assert.match(reports, /monthly_sales_targets/);
   });
 });

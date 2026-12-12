@@ -79,7 +79,7 @@ export default async function MembersPage() {
 
   return (
     <>
-      <main className="container">
+      <main className="container members-page">
         <div className="eyebrow">
           <span className="en">MEMBERS</span>
           <span className="eyebrow-cn">成员与权限</span>

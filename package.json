@@ -20,6 +20,7 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "tsc --noEmit",
+    "test": "npx --yes tsx --test lib/*.test.ts",
     "start": "next start"
   },
   "version": "0.1.0"

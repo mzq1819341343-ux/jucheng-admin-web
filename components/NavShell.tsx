@@ -25,19 +25,24 @@ export default function NavShell({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => {
+  function closeDrawer() {
     setOpen(false);
     if (toggleRef.current) toggleRef.current.checked = false;
+  }
+
+  useEffect(() => {
+    closeDrawer();
   }, [pathname]);
 
   useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (!toggleRef.current?.checked) return;
+      closeDrawer();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -80,9 +85,9 @@ export default function NavShell({ children }: { children: ReactNode }) {
         id="console-nav"
         className={`sidebar${open ? " is-open" : ""}`}
         inert={narrow && !open ? true : undefined}
-        onClick={(e) => {
-          const el = e.target instanceof Element ? e.target : null;
-          if (el?.closest("a")) setOpen(false);
+        onClick={(event) => {
+          const el = event.target instanceof Element ? event.target : null;
+          if (el?.closest("a")) closeDrawer();
         }}
       >
         {children}

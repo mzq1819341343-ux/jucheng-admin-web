@@ -18,6 +18,23 @@ import { money2 } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
+const SOURCE_LABEL: Record<string, string> = {
+  aihuishou_cockpit_v3_3: "爱回收经营汇总",
+  aihuishou_auto_fetch: "爱回收自动抓取",
+  salary_detail_import: "工资明细",
+  store_costs: "门店成本",
+};
+
+function sourceLabel(source: string) {
+  return SOURCE_LABEL[source] ?? "其他记录";
+}
+
+function isRetiredBaseline(log: { source: string; created_at: string }) {
+  const stamp = String(log.created_at);
+  return stamp.startsWith("2026-10-26")
+    && (log.source === "aihuishou_cockpit_v3_3" || log.source === "aihuishou_auto_fetch");
+}
+
 const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
   success: { text: "成功", cls: "tag tag-ok" },
   pending: { text: "待启用", cls: "tag tag-pending" },
@@ -287,7 +304,7 @@ export default async function StatusPage() {
         {sensitive ? (
           <>
           <h2 className="section-title">最近记录</h2>
-          {fetchLogsEmpty ? (
+          {fetchLogsEmpty || logs.every((log) => isRetiredBaseline(log)) ? (
             <div className="card">
               <p className="empty">暂无抓取记录</p>
             </div>
@@ -303,7 +320,7 @@ export default async function StatusPage() {
                 </tr>
               </thead>
               <tbody>
-                {logs.map((l, i) => {
+                {logs.filter((log) => !isRetiredBaseline(log)).map((l, i) => {
                   const shown = fmtTime(String(l.created_at)) ?? "—";
                   const staleRow = l.status === "success" && staleDays != null;
                   const demoRow = user.demo && !fromDb;
@@ -315,7 +332,7 @@ export default async function StatusPage() {
                   return (
                   <tr key={i}>
                     <td>{shown}</td>
-                    <td>{l.source}</td>
+                    <td>{sourceLabel(l.source)}</td>
                     <td>
                       <span className={label.cls}>{label.text}</span>
                     </td>

@@ -148,6 +148,7 @@ async function ReportsBody({
   // 行计算在 lib/targets.ts，页面表格与 CSV 导出共用同一份行数据。
   const companyNetMap: Record<string, number | null> = {};
   for (const m of operating.months) companyNetMap[m.month] = m.companyNetProfit;
+  const showRevenueMargin = operating.months.some((month) => month.revenueMargin != null);
   const reviewRows = buildTargetReviewRows({ months: rows, targets: siteTargets, companyNetProfit: companyNetMap });
   const fmtReview = (metric: SiteTargetMetric, v: number | null) =>
     v === null ? "—" : metric === "orders" ? int(v) : `${money2(v)} 元`;
@@ -172,7 +173,7 @@ async function ReportsBody({
                     <th>当月报销花费（元）</th>
                     <th>公司口径净利（元）</th>
                     <th>利润率（分润）</th>
-                    <th>利润率（营收）</th>
+                    {showRevenueMargin ? <th>利润率（营收）</th> : null}
                   </>
                 ) : null}
               </tr>
@@ -193,7 +194,7 @@ async function ReportsBody({
                       <td>{money2(operatingByMonth.get(r.month)?.expenseTotal)}</td>
                       <td>{operatingByMonth.get(r.month)?.companyNetProfit == null ? "—" : money2(operatingByMonth.get(r.month)?.companyNetProfit)}</td>
                       <td>{operatingByMonth.get(r.month)?.profitMargin == null ? "—" : pct(operatingByMonth.get(r.month)?.profitMargin)}</td>
-                      <td>{operatingByMonth.get(r.month)?.revenueMargin == null ? "—" : pct(operatingByMonth.get(r.month)?.revenueMargin)}</td>
+                      {showRevenueMargin ? <td>{operatingByMonth.get(r.month)?.revenueMargin == null ? "—" : pct(operatingByMonth.get(r.month)?.revenueMargin)}</td> : null}
                     </>
                   ) : null}
                 </tr>
@@ -212,7 +213,7 @@ async function ReportsBody({
                     <td>{money2(totalExpense)}</td>
                     <td>—</td>
                     <td>—</td>
-                    <td>—</td>
+                    {showRevenueMargin ? <td>—</td> : null}
                   </>
                 ) : null}
               </tr>

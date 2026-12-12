@@ -305,7 +305,7 @@ export default function StoreCostManager({
     <div>
       {/* 指令53 D5：电费实报快捷区——按月按实际金额录入，未录入的月份不计入净利（脚注标明未取得）。 */}
       <div style={{ borderBottom: "1px solid var(--border)", paddingBottom: 18, marginBottom: 22 }}>
-        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>电费实报</h3>
+        <h3 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 600 }}>电费实报</h3>
         <p className="page-desc" style={{ margin: "0 0 12px" }}>
           按门店 + 月份录入实际电费（万达智能电表自记、按实预付；友谊如有电费单据同样按实录入）。
           同门店同月份重复提交会更新既有行；未录入的月份按「未取得，未计入」处理，不估算。
