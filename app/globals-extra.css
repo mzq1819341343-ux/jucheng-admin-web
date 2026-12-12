@@ -707,7 +707,10 @@ footer.site-footer {
     z-index: 70;
     pointer-events: none;
   }
-  .sidebar.is-open { transform: translateX(0); pointer-events: auto; }
+  .nav-toggle:checked ~ .sidebar.is-open {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
   .sidebar {
     --nav-item-min: 2.75rem;
     --nav-fs: 1rem;

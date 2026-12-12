@@ -39,7 +39,7 @@ export default function HelpPage() {
         <h2 className="section-title">手机上怎么看</h2>
         <div className="card">
           <p style={{ margin: 0 }}>
-            手机打开本站即同一套页面：导航收进右上角菜单，总览先看英雄区净利；宽表（多店对比、权限矩阵、成本明细）在卡片内左右滑动查看，不会撑破屏幕。
+            手机打开本站即同一套页面：导航收进左上角菜单，点左上角 ☰ 展开；总览先看英雄区净利；宽表（多店对比、权限矩阵、成本明细）在卡片内左右滑动查看，不会撑破屏幕。
           </p>
           <figure className="help-shot">
             <a href="/help-shots/mobile-overview.png" target="_blank" rel="noreferrer">
@@ -192,7 +192,7 @@ export default function HelpPage() {
               <tr>
                 <td>成员列表与业务授权</td>
                 <td>可见</td>
-                <td>可改（待邀请名单登记意向 / 一键对齐 / 改角色 / 按板块授权；发邀邮件走 Supabase 控制台）</td>
+                <td>可改（待邀请名单登记意向 / 一键对齐 / 改角色 / 按板块授权；邀请邮件不在本站发送）</td>
                 <td>仅角色说明（列表不显示）</td>
                 <td>—</td>
                 <td>仅角色说明（本节不渲染）</td>
@@ -218,7 +218,7 @@ export default function HelpPage() {
           <ul className="plain">
             <li>
               <strong>老板（<span className="en">Owner</span>）：</strong>
-              管理全部业务板块与全部指标（含工资占分润比、净利暂定）；在「成员与权限」页用「待邀请名单」登记邀请意向并一键对齐、调整角色、按业务板块逐个授权（发邀邮件走 Supabase 控制台）。
+              管理全部业务板块与全部指标（含工资占分润比、净利暂定）；在「成员与权限」页用「待邀请名单」登记邀请意向并一键对齐、调整角色、按业务板块逐个授权（邀请邮件不在本站发送）。
             </li>
             <li>
               <strong>合伙人（<span className="en">Partner</span>）：</strong>
@@ -253,7 +253,7 @@ export default function HelpPage() {
             </li>
             <li>
               <strong>电费链路：</strong>老板在「门店成本」页「电费实报」按门店 + 月份录入实际金额
-              → 写入门店成本（<span className="en">store_costs</span>，类型=水电）→ 自动进入爱回收仪表盘净利暂定、
+              → 记入该店当月水电成本 → 自动进入爱回收仪表盘净利暂定、
               「公司花费拆分」下钻与总览成本拆解，不需要再到别处登记。未录入的月份按「未取得，未计入」处理，不估算、不编造读数；
               万达备注预填「智能电表自记、按实预付」；同门店同月份重复提交是更新既有行，不会重复计。
               录入区会默认带上最近一次录入的门店与月份，并列出该门店尚未录入的月份，点一下月份即可填入，不用逐月翻找。
@@ -465,7 +465,7 @@ export default function HelpPage() {
             </li>
             <li>
               <strong>管成员与数据状态：</strong>邀请新成员先在「成员与权限」（/members）的「待邀请名单」登记邮箱、意向角色与意向授权，
-              再去 <span className="en">Supabase</span> 控制台只做发邀请一个动作；对方点邮件链接设密注册后，回名单点「一键对齐」即按意向写入角色与授权
+              再到账号后台只做发邀请这一个动作；对方点邮件链接设密注册后，回名单点「一键对齐」即按意向写入角色与授权
               （发邀不在本站内发送）。已注册成员的角色与授权也在同页直接维护。在「数据刷新状态」（/status）看抓取日志、工资对账与配置更新时间。
             </li>
           </ol>

@@ -13,7 +13,7 @@ import type { DemoBiz } from "@/components/DemoBizSwitcher";
  * 登录后的壳：左侧栏客户端常驻，内容在右侧；身份在 Suspense 里后台刷新。
  * 软导航不再因重取 getCurrentUser 把侧栏拆成骨架（壳 warm 目标 ≤150ms）。
  */
-const NAV_DRAWER_SCRIPT = `(function(){function box(){return document.getElementById("nav-toggle");}function shut(){var input=box();if(!input||!input.checked)return;input.checked=false;input.dispatchEvent(new Event("change",{bubbles:true}));}document.addEventListener("keydown",function(event){if(event.key==="Escape")shut();});document.addEventListener("click",function(event){var target=event.target;if(!target||!target.closest)return;if(target.closest("#console-nav a"))shut();});})();`;
+const NAV_DRAWER_SCRIPT = `(function(){function shut(){var input=document.getElementById("nav-toggle");if(!input||!input.checked)return;input.checked=false;input.dispatchEvent(new Event("change",{bubbles:true}));}document.addEventListener("click",function(event){var target=event.target;if(!target||!target.closest)return;if(target.closest("#console-nav a"))shut();});document.addEventListener("keydown",function(event){if(event.key==="Escape")shut();});})();`;
 
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   return (

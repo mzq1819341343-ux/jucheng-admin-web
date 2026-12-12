@@ -37,11 +37,11 @@ export default function NavShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      if (!toggleRef.current?.checked) return;
-      closeDrawer();
+      setOpen(false);
+      if (toggleRef.current) toggleRef.current.checked = false;
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, []);
 
   useEffect(() => {
