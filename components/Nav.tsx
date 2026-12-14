@@ -136,6 +136,7 @@ function NavBody({ chrome }: { chrome: ConsoleNavChrome }) {
       : []),
     ...(showBizTools
       ? [
+          { href: "/business/aihuishou/briefing", label: "经营通报" },
           { href: "/business/aihuishou/costs", label: "门店成本" },
           { href: "/business/aihuishou/breakdown", label: "净利构成" },
         ]

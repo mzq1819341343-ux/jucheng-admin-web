@@ -24,7 +24,10 @@ import {
   type CompareCell,
 } from "@/lib/compare-months";
 import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
-import { readDailyYearsForOwner } from "@/lib/daily-person-store-sales";
+import { readDailySalesForOwner, readDailyYearsForOwner } from "@/lib/daily-person-store-sales";
+import { assessmentMonth, opsAssessment, peopleFromDaily, posterLines } from "@/lib/briefing";
+import OpsAssessment from "@/components/OpsAssessment";
+import ReportPosterButton from "@/components/ReportPosterButton";
 import { shanghaiYearMonth } from "@/lib/salary-realtime";
 import { STORE_LABEL } from "@/lib/stores";
 import { isExcludedStore, listOperatingStores } from "@/lib/store-catalog";
@@ -149,6 +152,24 @@ async function ReportsBody({
   const companyNetMap: Record<string, number | null> = {};
   for (const m of operating.months) companyNetMap[m.month] = m.companyNetProfit;
   const showRevenueMargin = operating.months.some((month) => month.revenueMargin != null);
+  const opsMonth = assessmentMonth(selectedYear, calendarMonth, rows.map((row) => row.month));
+  const opsDaily = realOwner ? await readDailySalesForOwner({ role: user.role, month: opsMonth }) : null;
+  const ops = opsAssessment(opsDaily && opsDaily.ok ? peopleFromDaily(opsDaily.detail) : []);
+  const opsCompany = rows.find((row) => row.month === opsMonth);
+  const yuan = (value: number | null | undefined) => {
+    const text = money2(value);
+    return text === "—" ? "—" : `${text} 元`;
+  };
+  const poster = posterLines({
+    month: opsMonth,
+    orders: int(opsCompany?.orders),
+    profit: yuan(opsCompany?.profit),
+    door: int(opsCompany?.door_orders),
+    stores: compareStores.map((store) => {
+      const hit = storeMetrics.rows.find((row) => row.scope === store.id && row.month === opsMonth);
+      return { name: store.name, profit: yuan(hit?.profit) };
+    }),
+  });
   const reviewRows = buildTargetReviewRows({ months: rows, targets: siteTargets, companyNetProfit: companyNetMap });
   const fmtReview = (metric: SiteTargetMetric, v: number | null) =>
     v === null ? "—" : metric === "orders" ? int(v) : `${money2(v)} 元`;
@@ -392,6 +413,12 @@ async function ReportsBody({
             </div>
           </>
         ) : null}
+
+        <h2 className="section-title">转发长图（{opsMonth}）</h2>
+        <div className="card">
+          <ReportPosterButton month={opsMonth} lines={poster} />
+        </div>
+        {sensitive ? <OpsAssessment month={opsMonth} rows={ops.rows} missing={ops.missing} /> : null}
 
         <h2 className="section-title">门店汇总（到店口径，{metricSpan}）</h2>
         <div className="card table-wrap">
