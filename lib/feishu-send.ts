@@ -21,13 +21,63 @@ export function sendPermission(env: NodeJS.ProcessEnv = process.env): SendPermis
   return { allowed: true, chatId, webhook };
 }
 
+export function missingFeishuPieces(env: NodeJS.ProcessEnv = process.env): string[] {
+  const missing: string[] = [];
+  if (!(env.FEISHU_APP_ID ?? "").trim()) missing.push("飞书应用编号");
+  if (!(env.FEISHU_APP_SECRET ?? "").trim()) missing.push("飞书应用密钥");
+  return missing;
+}
+
 export function bindAvailability(env: NodeJS.ProcessEnv = process.env): { ready: false; reason: string } | { ready: true } {
-  const id = (env.FEISHU_APP_ID ?? "").trim();
-  const secret = (env.FEISHU_APP_SECRET ?? "").trim();
-  if (!id || !secret) {
-    return { ready: false, reason: "还没有飞书应用配置，绑定没有开始。扫码也不会进群。" };
+  const missing = missingFeishuPieces(env);
+  if (missing.length > 0) {
+    return { ready: false, reason: `还不能扫码绑定。缺${missing.join("、")}。没有这些就出不了码，也等不到扫码结果，群不会绑上。` };
   }
   return { ready: true };
+}
+
+export interface FeishuChat {
+  id: string;
+  name: string;
+}
+
+export async function listBotChats(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ ok: false; reason: string } | { ok: true; chats: FeishuChat[]; appId: string }> {
+  const gate = bindAvailability(env);
+  if (!gate.ready) return { ok: false, reason: gate.reason };
+  const token = await tenantToken(env);
+  if (!token) return { ok: false, reason: "飞书应用没有连通，出不了码，群也没绑上。" };
+  try {
+    const response = await fetch("https://open.feishu.cn/open-apis/im/v1/chats?page_size=20", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body = await response.json().catch(() => null) as { code?: number; data?: { items?: { chat_id?: string; name?: string }[] } } | null;
+    if (!response.ok || body?.code !== 0) return { ok: false, reason: "飞书群列表没有读到，绑定还没完成，也不会发消息。" };
+    const chats = (body.data?.items ?? []).flatMap((item) => {
+      const id = item.chat_id?.trim() ?? "";
+      const name = item.name?.trim() ?? "";
+      return id && name ? [{ id, name }] : [];
+    });
+    return { ok: true, chats, appId: (env.FEISHU_APP_ID ?? "").trim() };
+  } catch {
+    return { ok: false, reason: "飞书群列表没有读到，绑定还没完成。" };
+  }
+}
+
+async function tenantToken(env: NodeJS.ProcessEnv): Promise<string | null> {
+  try {
+    const response = await fetch(FEISHU_TOKEN_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ app_id: env.FEISHU_APP_ID, app_secret: env.FEISHU_APP_SECRET }),
+    });
+    const body = await response.json().catch(() => null) as { code?: number; tenant_access_token?: string } | null;
+    if (!response.ok || body?.code !== 0 || !body.tenant_access_token) return null;
+    return body.tenant_access_token;
+  } catch {
+    return null;
+  }
 }
 
 export async function sendFeishuText(
@@ -46,6 +96,45 @@ export async function sendFeishuText(
   });
   if (!response.ok) return { sent: false, reason: `没有发送。飞书没有收下，状态 ${response.status}。` };
   return { sent: true, chatId: permission.chatId };
+}
+
+export async function describeBind(env: NodeJS.ProcessEnv = process.env): Promise<{
+  configured: boolean;
+  bound: boolean;
+  bindReason: string;
+  qr: string | null;
+  groupName: string;
+}> {
+  const gate = bindAvailability(env);
+  if (!gate.ready) return { configured: false, bound: false, bindReason: gate.reason, qr: null, groupName: "" };
+  const listed = await listBotChats(env);
+  if (!listed.ok) return { configured: true, bound: false, bindReason: listed.reason, qr: null, groupName: "" };
+  const chat = listed.chats[0];
+  if (chat) {
+    return {
+      configured: true,
+      bound: true,
+      bindReason: `已记下群「${chat.name}」。还不会往群里发消息。`,
+      qr: null,
+      groupName: chat.name,
+    };
+  }
+  let qr: string | null = null;
+  try {
+    const { qrSvg } = await import("./qr-matrix");
+    qr = qrSvg(`https://applink.feishu.cn/client/bot/open?appId=${listed.appId}`);
+  } catch {
+    qr = null;
+  }
+  return {
+    configured: true,
+    bound: false,
+    bindReason: qr
+      ? "用飞书扫这个码，把机器人加进要收通报的群。加完后这里会记下群名。现在还不会发消息。"
+      : "飞书加群地址太长，这里画不下码。把机器人加进群之后，这里会记下群名。现在还不会发消息。",
+    qr,
+    groupName: "",
+  };
 }
 
 export async function probeFeishuApp(

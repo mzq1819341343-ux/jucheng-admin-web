@@ -55,5 +55,7 @@ export function demoFacts(now: Date): BriefingFacts {
     ordersSource: "样例发货记录",
     qcSource: "样例失误扣款",
     metricsSource: "月度汇总",
+    sample: true,
+    dailyReason: null,
   };
 }

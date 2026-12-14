@@ -18,7 +18,10 @@ test("the server records a real run without a browser timer", async () => {
   assert.equal(briefing.delivered, false);
   assert.match(briefing.reason, /没有发送/);
   assert.match(briefing.body, /2026-12-14/);
-  assert.match(ship.note, /超过 12 小时 2 笔/);
+  assert.match(ship.note, /没法判断/);
+  assert.match(ship.note, /没有发送/);
+  assert.doesNotMatch(ship.note, /未发货 4 笔/);
+  assert.match(briefing.body, /样例/);
   assert.equal(ship.delivered, false);
   const second = await tickBriefing(now);
   assert.equal(second.created.length, 0);

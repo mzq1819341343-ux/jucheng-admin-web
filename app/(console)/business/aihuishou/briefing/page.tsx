@@ -4,7 +4,6 @@ import BriefingDesk from "@/components/BriefingDesk";
 import { getCurrentUser, getStoreMetrics, getStores, realMode } from "@/lib/data";
 import { readDailySalesForOwner } from "@/lib/daily-person-store-sales";
 import { shanghaiYearMonth } from "@/lib/salary-realtime";
-import { STORE_LABEL } from "@/lib/stores";
 import { reconcileStores, type StoreSighting } from "@/lib/briefing";
 
 export const dynamic = "force-dynamic";
@@ -33,14 +32,7 @@ async function BriefingBody() {
   const calendarMonth = shanghaiYearMonth();
   const ownerLive = user.role === "owner" && realMode(user);
   const daily = ownerLive ? await readDailySalesForOwner({ role: user.role, month: calendarMonth }) : null;
-  const registered = dbStores.length > 0
-    ? dbStores
-    : user.demo
-      ? [
-          { id: "wanda", name: STORE_LABEL.wanda },
-          { id: "friendship", name: STORE_LABEL.friendship },
-        ]
-      : null;
+  const registered = dbStores.length > 0 ? dbStores : null;
   const sightings: StoreSighting[] = storeMetrics.rows.map((row) => ({ id: row.scope, name: null }));
   let dailyNote: string | null = "按日店名只有老板能看，这里按月度门店核对。";
   if (user.demo) dailyNote = "这里按月度门店核对。";

@@ -39,7 +39,7 @@ export function emptyDesk(): DeskState {
 
 export function readDesk(): DeskState {
   try {
-    const data = JSON.parse(readFileSync(filePath(), "utf8")) as Partial<DeskState>;
+    const data = JSON.parse(readFileSync(/*turbopackIgnore: true*/ filePath(), "utf8")) as Partial<DeskState>;
     return {
       slots: sanitizeSlots(data.slots),
       alerts: sanitizeAlerts(data.alerts),
@@ -53,7 +53,7 @@ export function readDesk(): DeskState {
 }
 
 function writeFile(state: DeskState) {
-  writeFileSync(filePath(), JSON.stringify(state));
+  writeFileSync(/*turbopackIgnore: true*/ filePath(), JSON.stringify(state));
 }
 
 export function mergeReceipts(current: RunReceipt[], extra: RunReceipt[]): RunReceipt[] {

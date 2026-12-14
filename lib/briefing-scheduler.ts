@@ -2,7 +2,7 @@
  * 后台到点执行。页面关着也会跑，只要这台服务进程还在。
  */
 
-import { demoFacts } from "./briefing-demo";
+import { loadBriefingFacts } from "./briefing-load";
 import { executeChecked } from "./briefing-execute";
 import { shanghaiClock } from "./briefing";
 import { dueJobs, manualJobs, type RunReceipt } from "./briefing-run";
@@ -11,7 +11,7 @@ import { mergeReceipts, readDesk, saveDesk, type DeskState } from "./briefing-st
 let ticking = false;
 
 async function runJobs(jobs: ReturnType<typeof dueJobs>, now: Date, mode: RunReceipt["mode"], prior: number): Promise<RunReceipt[]> {
-  const facts = demoFacts(now);
+  const facts = await loadBriefingFacts(now);
   const clock = shanghaiClock(now);
   const created: RunReceipt[] = [];
   let index = prior;

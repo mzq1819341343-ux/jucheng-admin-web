@@ -40,6 +40,10 @@ export interface BriefingFacts {
   ordersSource: string;
   qcSource: string;
   metricsSource: string;
+  /** 没有连上公司库时为真。正文必须标明样例，不能写成查过的经营数据。 */
+  sample: boolean;
+  /** daily 为 null 时说明为什么没读到，不能写成「当天没有记录」。 */
+  dailyReason: string | null;
 }
 
 export interface ShipInspection {
@@ -82,7 +86,7 @@ export function inspectQc(rows: QcFinding[] | null): QcInspection {
 
 export function shipSummary(inspection: ShipInspection, thresholdHours: number, source: string): { hasProblem: boolean; note: string } {
   if (!inspection.looked) {
-    return { hasProblem: false, note: "发货记录读不到，没有当成没有超时。" };
+    return { hasProblem: false, note: source };
   }
   const counts = new Map<string, number>();
   for (const row of inspection.overdue) counts.set(row.storeName, (counts.get(row.storeName) ?? 0) + 1);
@@ -96,7 +100,7 @@ export function shipSummary(inspection: ShipInspection, thresholdHours: number, 
 
 export function qcSummary(inspection: QcInspection, month: string, source: string): { hasProblem: boolean; note: string } {
   if (!inspection.looked) {
-    return { hasProblem: false, note: "失误扣款读不到，没有当成没有问题。" };
+    return { hasProblem: false, note: source };
   }
   if (inspection.total <= 0) {
     return { hasProblem: false, note: `${source}：${month} 失误合计 0.00 元。没有要提醒的，所以没有发送。` };
@@ -115,13 +119,14 @@ function latestCompany(months: readonly MonthFigure[]): MonthFigure | null {
 
 export function composeDaily(facts: BriefingFacts): string {
   const lines = [`【${facts.date} 当天经营】`];
-  if (facts.stores.length === 0) lines.push("没有门店名单，没有按店整理。");
+  if (facts.sample) lines.push("这是样例，没有连上公司库，不是查到的经营数据。");
+  if (facts.stores.length === 0 && !facts.sample) lines.push("没有门店名单，没有按店整理。");
   if (facts.daily == null) {
-    lines.push("按日回收记录读不到，没有用空数代替。");
+    lines.push(facts.dailyReason ?? "按日回收没有读到，没有写成当天没有记录。");
   } else {
     const today = facts.daily.filter((row) => row.day === facts.date);
     if (today.length === 0) {
-      lines.push(`${facts.date} 没有按日回收记录。`);
+      lines.push(`已读按日回收，${facts.date} 没有记录。`);
     } else {
       const names = facts.stores.length > 0
         ? facts.stores.map((store) => store.name)
@@ -153,6 +158,7 @@ export function composeDaily(facts: BriefingFacts): string {
 
 export function composeMonth(facts: BriefingFacts): string {
   const lines = [`【${facts.month} 当月累计】`];
+  if (facts.sample) lines.push("这是样例，没有连上公司库，不是查到的经营数据。");
   const company = facts.months.filter((row) => row.storeName == null && row.month === facts.month);
   if (company.length === 0) {
     lines.push(`${facts.month} 还没有月度汇总，没有拿别的月份顶上。`);

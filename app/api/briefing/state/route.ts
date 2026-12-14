@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/data";
-import { bindAvailability, sendPermission } from "@/lib/feishu-send";
+import { describeBind, sendPermission } from "@/lib/feishu-send";
+import { briefingUsesCompanyData } from "@/lib/briefing-load";
 import { startBriefingScheduler } from "@/lib/briefing-scheduler";
 import { PERSIST_MISSING, readDesk, saveDesk } from "@/lib/briefing-store";
 import { sanitizeAlerts, sanitizeSlots, cleanGroupName } from "@/lib/briefing";
@@ -23,14 +24,20 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!viewer(user.role)) return json({ error: "这一页给老板看" }, 403);
   const desk = readDesk();
-  const bind = bindAvailability();
+  const bind = await describeBind();
+  if (bind.bound && bind.groupName && desk.groupName !== bind.groupName) {
+    await saveDesk({ ...desk, groupName: bind.groupName });
+    desk.groupName = bind.groupName;
+  }
   const send = sendPermission();
   return json({
     ...desk,
     persisted: false,
     persistReason: PERSIST_MISSING,
-    bound: false,
-    bindReason: bind.ready ? "飞书应用有配置，但还没有指定群，没有算绑上。" : bind.reason,
+    bound: bind.bound,
+    bindReason: bind.bindReason,
+    bindQr: bind.qr,
+    sampleData: !briefingUsesCompanyData(),
     sendEnabled: send.allowed,
     sendReason: send.allowed ? "" : send.reason,
   }, 200);

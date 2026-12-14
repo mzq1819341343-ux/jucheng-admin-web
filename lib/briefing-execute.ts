@@ -1,5 +1,5 @@
 import { shanghaiClock } from "./briefing";
-import { demoFacts } from "./briefing-demo";
+import { loadBriefingFacts } from "./briefing-load";
 import {
   composeDaily,
   composeMonth,
@@ -114,7 +114,7 @@ export async function parseRunRequest(body: unknown, now: Date = new Date(), fac
       everyMinutes: every,
       thresholdHours: threshold,
     },
-    facts: facts ?? demoFacts(now),
+    facts: facts ?? await loadBriefingFacts(now),
     actual: clock.minute,
     elapsedMs: Math.max(0, Date.now() - started),
     mode,

@@ -27,6 +27,8 @@ interface DeskState {
   persistReason: string;
   bound: boolean;
   bindReason: string;
+  bindQr: string | null;
+  sampleData: boolean;
   sendReason: string;
 }
 
@@ -66,6 +68,8 @@ export default function BriefingDesk({ canEdit }: { canEdit: boolean }) {
         persistReason: typeof row.persistReason === "string" ? row.persistReason : "",
         bound: row.bound === true,
         bindReason: typeof row.bindReason === "string" ? row.bindReason : "",
+        bindQr: typeof row.bindQr === "string" ? row.bindQr : null,
+        sampleData: row.sampleData !== false,
         sendReason: typeof row.sendReason === "string" ? row.sendReason : "",
       });
       setError("");
@@ -160,7 +164,8 @@ export default function BriefingDesk({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="briefing-page">
-      <p className="page-desc">到点由后台自己跑，这个页面关着也会跑。发送保持关闭，还没有指定群，所以不会发到飞书。</p>
+      <p className="page-desc">这台服务开着时，到点会自己跑，页面可以关。服务一停，到点就不会跑。发送保持关闭，还没有指定群，所以不会发到飞书。</p>
+      {state?.sampleData ? <p className="page-desc">没有连上公司库。跑出来的是样例，不是查到的经营数据。没有发货记录，不会编未发货笔数。</p> : null}
       {state && !state.persisted ? <p className="page-desc">{state.persistReason}</p> : null}
       {state?.sendReason ? <p className="page-desc">{state.sendReason}</p> : null}
       {!canEdit ? <p className="page-desc">只有老板能改开关和时间。</p> : null}
@@ -174,37 +179,10 @@ export default function BriefingDesk({ canEdit }: { canEdit: boolean }) {
 
       <h2 className="section-title">发到哪个群</h2>
       <section className="card">
-        <p className="briefing-status">{state?.bound ? "已绑定" : "未绑定"}</p>
+        <p className="briefing-status">{state?.bound ? "已记下群" : "还不能绑定"}</p>
         <p className="page-desc">{state?.bindReason}</p>
-        <div className="field">
-          <label htmlFor="briefing-group">群名称</label>
-          <input
-            id="briefing-group"
-            value={state?.groupName ?? ""}
-            disabled={!canEdit || !state}
-            maxLength={40}
-            placeholder="记下群名，还不等于已经绑上"
-            onChange={(event) => {
-              const value = event.target.value;
-              setState((prev) => prev ? { ...prev, groupName: value } : prev);
-            }}
-            onBlur={(event) => {
-              if (!state) return;
-              void save({ slots: state.slots, alerts: state.alerts, groupName: event.target.value });
-            }}
-          />
-        </div>
-        {canEdit ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              void fetch("/api/briefing/bind", { method: "POST" }).then(() => load());
-            }}
-          >
-            检查能否绑定
-          </button>
-        ) : null}
+        {state?.bound && state.groupName ? <p>群：{state.groupName}</p> : null}
+        {state?.bindQr ? <div className="briefing-qr" dangerouslySetInnerHTML={{ __html: state.bindQr }} /> : null}
       </section>
 
       <h2 className="section-title">定时与提醒</h2>

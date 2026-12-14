@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/data";
-import { probeFeishuApp } from "@/lib/feishu-send";
+import { describeBind } from "@/lib/feishu-send";
+import { readDesk, saveDesk } from "@/lib/briefing-store";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,10 @@ function json(body: unknown, status: number) {
 export async function POST() {
   const user = await getCurrentUser();
   if (user.role !== "owner") return json({ error: "只有老板能绑定" }, 403);
-  const probe = await probeFeishuApp();
-  if (!probe.ok) return json({ bound: false, reason: probe.reason }, 200);
-  return json({ bound: false, reason: probe.detail }, 200);
+  const bind = await describeBind();
+  if (bind.bound && bind.groupName) {
+    const desk = readDesk();
+    if (desk.groupName !== bind.groupName) await saveDesk({ ...desk, groupName: bind.groupName });
+  }
+  return json({ bound: bind.bound, reason: bind.bindReason, configured: bind.configured }, 200);
 }
