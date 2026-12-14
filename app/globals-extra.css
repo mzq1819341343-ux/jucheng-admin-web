@@ -1963,8 +1963,6 @@ body:has(.app-shell) .site-footer {
 
 .app-shell .table-wrap { overflow: hidden; }
 .app-shell table.report,
-.app-shell table.report.salary-people,
-.app-shell table.report.salary-people.salary-people-hand,
 .app-shell table.report.employee-roster,
 .app-shell table.report.salary-dashboard,
 .app-shell .salary-import-table {
@@ -2341,3 +2339,73 @@ body:has(.app-shell) .site-footer {
 .app-shell .ov-rank-item:nth-child(5n+4) .ov-rank-pos { background: #f3e8ff; color: #7c3aed; }
 .app-shell .ov-rank-item:nth-child(5n+5) .ov-rank-pos { background: #ffecef; color: #e11d48; }
 .app-shell .report-tabs { border-radius: 12px; }
+
+.app-shell .salary-page .table-wrap,
+.app-shell .salary-page .card.table-wrap,
+.app-shell .members-page .table-wrap,
+.app-shell .members-page .card.table-wrap {
+  overflow-x: auto;
+}
+.app-shell table.report.salary-people,
+.app-shell table.report.salary-people.salary-people-hand,
+.app-shell .members-page table.report {
+  table-layout: auto;
+  width: max-content;
+  min-width: 100%;
+}
+.app-shell table.report.salary-people th,
+.app-shell table.report.salary-people td,
+.app-shell .members-page table.report th,
+.app-shell .members-page table.report td,
+.app-shell .members-page .access-cell {
+  white-space: nowrap !important;
+  overflow: visible;
+}
+.app-shell .salary-hand-save {
+  flex-wrap: nowrap;
+  flex-direction: column;
+  align-items: stretch;
+}
+.app-shell input.salary-hand-input {
+  width: 4.75rem;
+  min-width: 4.75rem;
+  max-width: none;
+}
+.app-shell table.salary-people .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.app-shell .overview-page .compare-month-grid {
+  grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr));
+}
+.app-shell .overview-page .compare-month-grid .chip,
+.app-shell .overview-page .ov-month-btn {
+  white-space: nowrap;
+  padding-inline: 4px;
+}
+@media (min-width: 1200px) {
+  .app-shell .overview-page .ov-metrics {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .app-shell .members-page table.report,
+  .app-shell .members-page table.report thead,
+  .app-shell .members-page table.report tbody,
+  .app-shell .members-page table.report tr,
+  .app-shell .members-page table.report th,
+  .app-shell .members-page table.report td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    white-space: normal !important;
+    text-align: left;
+  }
+  .app-shell .members-page table.report thead { display: none; }
+  .app-shell .members-page table.report tr {
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .app-shell .members-page table.report td { border: 0; padding: 4px 0; }
+  .app-shell .members-page .access-cell { min-width: 0; }
+}
