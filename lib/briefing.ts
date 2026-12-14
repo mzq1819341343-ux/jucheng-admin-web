@@ -247,9 +247,9 @@ export function briefingGlance(input: {
 export function alertStatus(rule: AlertRule): string {
   if (!rule.enabled) return "已关闭";
   if (rule.id === "ship" && rule.thresholdHours != null) {
-    return `每 ${rule.everyMinutes} 分钟看一次，超过 ${rule.thresholdHours} 小时算超时。没有发货记录，所以不会提醒。`;
+    return `每 ${rule.everyMinutes} 分钟查一次，超过 ${rule.thresholdHours} 小时还没发货才提醒。`;
   }
-  return `每 ${rule.everyMinutes} 分钟看一次。没有质检记录，所以不会提醒。`;
+  return `每 ${rule.everyMinutes} 分钟查一次当月失误，有金额才提醒。`;
 }
 
 function norm(value: string | null | undefined): string {

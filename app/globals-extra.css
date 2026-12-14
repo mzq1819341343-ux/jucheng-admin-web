@@ -2133,6 +2133,12 @@ body:has(.app-shell) .site-footer {
   font-size: 13px;
   font-weight: 400;
 }
+.app-shell .briefing-copy {
+  margin: 0;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.7;
+}
 .app-shell .briefing-switch input {
   position: absolute;
   inset: 0;

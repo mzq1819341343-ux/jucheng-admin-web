@@ -1,10 +1,9 @@
 /**
- * 到点执行。预览只空跑：不连接飞书，不发消息，不写数据库。
+ * 到点要跑的项目，以及一次真实检查后的回执。
+ * 没发出去时回执写没有发送和原因，不写成已发送成功。
  */
 
-import { DEFAULT_ALERTS, DEFAULT_SLOTS, shanghaiClock, type AlertRule, type BriefingSlot } from "./briefing";
-
-export const DRY_RUN_NOTE = "预览空跑，未发飞书";
+import { DEFAULT_ALERTS, DEFAULT_SLOTS, type AlertRule, type BriefingSlot } from "./briefing";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,6 +25,7 @@ export interface RunJob {
   planned: string;
   kind: "briefing" | "ship" | "qc";
   everyMinutes: number | null;
+  thresholdHours: number | null;
 }
 
 export interface RunReceipt {
@@ -36,15 +36,14 @@ export interface RunReceipt {
   planned: string;
   actual: string;
   ok: boolean;
+  delivered: boolean;
+  looked: boolean;
   reason: string;
   note: string;
+  body: string;
   durationMs: number;
   nextAt: string;
-  mode: "auto" | "retry";
-}
-
-export function releaseToFeishu(): { sent: false } {
-  return { sent: false };
+  mode: "auto" | "retry" | "manual";
 }
 
 export function minuteOf(value: string): number {
@@ -74,7 +73,11 @@ export function formatDuration(ms: number): string {
   return `${(ms / 1000).toFixed(1)} 秒`;
 }
 
-function autoId(date: string, itemId: string, planned: string): string {
+export function describeItem(itemId: string): { item: string; kind: "briefing" | "ship" | "qc" } | null {
+  return ITEMS[itemId] ?? null;
+}
+
+export function autoId(date: string, itemId: string, planned: string): string {
   return `${date}|${itemId}|${planned}|auto`;
 }
 
@@ -135,6 +138,7 @@ export function dueJobs(input: {
       planned: slot.time,
       kind: "briefing",
       everyMinutes: null,
+      thresholdHours: null,
     });
   }
   for (const alert of input.alerts) {
@@ -151,54 +155,58 @@ export function dueJobs(input: {
       planned,
       kind: known.kind,
       everyMinutes: alert.everyMinutes,
+      thresholdHours: alert.thresholdHours,
     });
   }
   return jobs;
 }
 
-function noteFor(kind: RunJob["kind"]): string {
-  if (kind === "ship") return "没有超时未发货，未发飞书";
-  if (kind === "qc") return "没有质检失误，未发飞书";
-  return DRY_RUN_NOTE;
+export function manualJobs(slots: BriefingSlot[], alerts: AlertRule[], date: string, minute: string): RunJob[] {
+  const jobs: RunJob[] = [];
+  for (const slot of slots) {
+    if (!slot.enabled) continue;
+    const known = ITEMS[slot.id];
+    if (!known) continue;
+    jobs.push({
+      itemId: slot.id,
+      item: known.item,
+      date,
+      planned: slot.time,
+      kind: "briefing",
+      everyMinutes: null,
+      thresholdHours: null,
+    });
+  }
+  for (const alert of alerts) {
+    if (!alert.enabled) continue;
+    const known = ITEMS[alert.id];
+    if (!known) continue;
+    jobs.push({
+      itemId: alert.id,
+      item: known.item,
+      date,
+      planned: minute,
+      kind: known.kind,
+      everyMinutes: alert.everyMinutes,
+      thresholdHours: alert.thresholdHours,
+    });
+  }
+  return jobs;
 }
 
-export function executeDryRun(input: {
-  job: RunJob;
-  actual: string;
-  elapsedMs: number;
-  mode?: "auto" | "retry";
-  retryIndex?: number;
-}): RunReceipt {
-  const sent = releaseToFeishu().sent;
-  const mode = input.mode ?? "auto";
-  const retryIndex = input.retryIndex ?? 1;
-  const id = mode === "retry"
-    ? `${input.job.date}|${input.job.itemId}|${input.job.planned}|retry|${retryIndex}`
-    : autoId(input.job.date, input.job.itemId, input.job.planned);
-  const nextAt = input.job.kind === "briefing" || input.job.everyMinutes == null
-    ? `${addDays(input.job.date, 1)} ${input.job.planned}`
-    : nextInterval(input.job.planned, input.job.date, input.job.everyMinutes);
-  return {
-    id,
-    itemId: input.job.itemId,
-    item: input.job.item,
-    date: input.job.date,
-    planned: input.job.planned,
-    actual: input.actual,
-    ok: sent === false,
-    reason: sent === false ? "" : "预览不允许发到飞书",
-    note: noteFor(input.job.kind),
-    durationMs: Number.isFinite(input.elapsedMs) && input.elapsedMs > 0 ? Math.round(input.elapsedMs) : 0,
-    nextAt,
-    mode,
-  };
+export function nextFor(job: RunJob): string {
+  if (job.kind === "briefing" || job.everyMinutes == null) return `${addDays(job.date, 1)} ${job.planned}`;
+  return nextInterval(job.planned, job.date, job.everyMinutes);
 }
 
 export function isRunReceipt(value: unknown): value is RunReceipt {
   if (!value || typeof value !== "object") return false;
   const row = value as Partial<RunReceipt>;
-  const sent = (value as { sent?: unknown }).sent;
-  if (sent === true) return false;
+  if (row.delivered !== true && row.delivered !== false) return false;
+  if (row.looked !== true && row.looked !== false) return false;
+  if (typeof row.body !== "string") return false;
+  if (row.reason?.includes("已发送成功") || row.note?.includes("已发送成功")) return false;
+  if (row.delivered === true && !row.note?.includes("已发到")) return false;
   return typeof row.id === "string"
     && typeof row.itemId === "string"
     && ITEMS[row.itemId] != null
@@ -209,49 +217,12 @@ export function isRunReceipt(value: unknown): value is RunReceipt {
     && typeof row.ok === "boolean"
     && typeof row.reason === "string"
     && typeof row.note === "string"
-    && row.note.includes("未发飞书")
     && typeof row.durationMs === "number"
     && row.durationMs >= 0
     && NEXT_RE.test(row.nextAt ?? "")
-    && (row.mode === "auto" || row.mode === "retry")
-    && (row.ok || row.reason.trim() !== "");
-}
-
-export function parseRunRequest(body: unknown, now: Date = new Date()): { ok: true; receipt: RunReceipt } | { ok: false; reason: string } {
-  if (!body || typeof body !== "object") return { ok: false, reason: "没有要跑的项目" };
-  const row = body as { itemId?: unknown; date?: unknown; planned?: unknown; mode?: unknown; everyMinutes?: unknown; retryIndex?: unknown };
-  const itemId = typeof row.itemId === "string" ? row.itemId : "";
-  const known = ITEMS[itemId];
-  if (!known) return { ok: false, reason: "没有这一项" };
-  if (typeof row.date !== "string" || !DATE_RE.test(row.date)) return { ok: false, reason: "日期不对" };
-  if (typeof row.planned !== "string" || !TIME_RE.test(row.planned)) return { ok: false, reason: "时间不对" };
-  const mode = row.mode === "retry" ? "retry" : "auto";
-  const every = typeof row.everyMinutes === "number" && Number.isFinite(row.everyMinutes)
-    ? Math.min(120, Math.max(5, Math.round(row.everyMinutes)))
-    : known.kind === "briefing"
-      ? null
-      : 15;
-  const retryIndex = typeof row.retryIndex === "number" && row.retryIndex > 0 ? Math.round(row.retryIndex) : 1;
-  const clock = shanghaiClock(now);
-  const started = Date.now();
-  const receipt = executeDryRun({
-    job: {
-      itemId,
-      item: known.item,
-      date: row.date,
-      planned: row.planned,
-      kind: known.kind,
-      everyMinutes: every,
-    },
-    actual: clock.minute,
-    elapsedMs: Math.max(0, Date.now() - started),
-    mode,
-    retryIndex,
-  });
-  if (receipt.note.includes("未发飞书") === false || releaseToFeishu().sent !== false) {
-    return { ok: false, reason: "预览不允许发到飞书" };
-  }
-  return { ok: true, receipt };
+    && (row.mode === "auto" || row.mode === "retry" || row.mode === "manual")
+    && (row.ok || row.reason.trim() !== "")
+    && (row.delivered || row.reason.includes("没有发送") || row.note.includes("没有发送") || row.note.includes("读不到") || !row.looked);
 }
 
 export function defaultItemIds(): string[] {

@@ -122,8 +122,8 @@ test("bad times fall back and links are not kept as a group name", () => {
   assert.equal(alerts[0].thresholdHours, 72);
   assert.equal(alerts[0].enabled, false);
   assert.match(alertStatus(alerts[0]), /已关闭/);
-  assert.match(alertStatus(DEFAULT_ALERTS[0]), /没有发货记录/);
-  assert.match(alertStatus({ ...DEFAULT_ALERTS[1], enabled: true }), /没有质检记录/);
+  assert.match(alertStatus(DEFAULT_ALERTS[0]), /超过 12 小时还没发货才提醒/);
+  assert.match(alertStatus({ ...DEFAULT_ALERTS[1], enabled: true }), /有金额才提醒/);
 });
 
 test("store check finds missing and stray stores without a fixed list", () => {
