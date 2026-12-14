@@ -36,7 +36,7 @@ export default function AihuishouReportPage({
   searchParams: Promise<{ month?: string; year?: string; view?: string }>;
 }) {
   return (
-    <main className="container no-enter calm">
+    <main className="container no-enter calm studio-page">
       <h1 className="page-title">爱回收报表</h1>
       <Suspense fallback={<SectionSkeleton />}>
         <ReportsBody searchParams={searchParams} />

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default function BriefingPage() {
   return (
-    <main className="container briefing-page">
+    <main className="container no-enter calm studio-page briefing-page">
       <h1 className="page-title">经营通报</h1>
       <Suspense fallback={<SectionSkeleton />}>
         <BriefingBody />
