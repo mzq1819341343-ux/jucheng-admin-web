@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import RealtimePayrollCard from "@/components/RealtimePayrollCard";
 import SalaryDashboardCard from "@/components/SalaryDashboardCard";
+import MonthField from "@/components/MonthField";
 import { isYearMonth, shanghaiYearMonth } from "@/lib/salary-realtime";
 
-export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" }) {
+export default function SalaryLiveBoard({ role, demo = false }: { role: "owner" | "partner"; demo?: boolean }) {
   const router = useRouter();
   const requested = useSearchParams().get("month");
   const [month, setMonth] = useState(isYearMonth(requested) ? requested : shanghaiYearMonth());
@@ -22,20 +23,12 @@ export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" })
       <div className="salary-toolbar">
         <div className="field salary-month">
           <label htmlFor="salary-live-month">月份</label>
-          <input
+          <MonthField
             id="salary-live-month"
-            type="month"
             value={month}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (!isYearMonth(next) || next === month) {
-                event.target.value = month;
-                return;
-              }
-              if (!confirmRef.current()) {
-                event.target.value = month;
-                return;
-              }
+            onCommit={(next) => {
+              if (!isYearMonth(next) || next === month) return;
+              if (!confirmRef.current()) return;
               commitMonth(next);
             }}
           />
@@ -43,9 +36,9 @@ export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" })
       </div>
       <div className="salary-metrics-block">
         <h2 className="section-title">汇总</h2>
-        <SalaryDashboardCard month={month} metricsOnly />
+        <SalaryDashboardCard month={month} metricsOnly demo={demo} />
       </div>
-      <RealtimePayrollCard role={role} summary="table" month={month} confirmRef={confirmRef} />
+      <RealtimePayrollCard role={role} summary="table" month={month} confirmRef={confirmRef} demo={demo} />
     </section>
   );
 }

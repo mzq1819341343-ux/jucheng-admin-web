@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { money2 } from "@/lib/format";
 import {
+  demoRealtimeSalary,
   isYearMonth,
   shanghaiYearMonth,
   type RealtimeSalaryPerson,
@@ -49,6 +50,13 @@ export default function PersonMonthPage() {
     })
       .then(async (res) => {
         if (!res.ok) {
+          if (res.status === 401 && document.cookie.includes("demo_role=")) {
+            const sample = demoRealtimeSalary(month);
+            const found = sample.people.find((row) => row.person_key === personKey) ?? null;
+            setPerson(found);
+            setPhase(found ? "ready" : "missing");
+            return;
+          }
           setPhase("error");
           setMessage(messageFor(res.status));
           return;

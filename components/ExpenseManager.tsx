@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ExpenseClaim, Role } from "@/lib/data";
 import { EXPENSE_SCOPE_LABEL, isOverdueUnreimbursed, EXPENSE_OVERDUE_DAYS, type ExpenseScope, type ExpenseStatus } from "@/lib/expenses";
@@ -14,6 +14,43 @@ const DEMO_OWN_ID = "demo-current-user";
 
 /** 超期判定统一走 lib/expenses 的 isOverdueUnreimbursed（与顶栏超期计数同源）。 */
 const OVERDUE_DAYS = EXPENSE_OVERDUE_DAYS;
+
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+function DateField({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (day: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => {
+    setText(value);
+  }, [value]);
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode="numeric"
+      className="date-field"
+      value={text}
+      maxLength={10}
+      placeholder="2026-10-12"
+      spellCheck={false}
+      onChange={(event) => {
+        const next = event.target.value.replace(/[^\d-]/g, "").slice(0, 10);
+        setText(next);
+        if (DAY.test(next)) onChange(next);
+      }}
+      onBlur={() => {
+        if (!DAY.test(text)) setText(value);
+      }}
+    />
+  );
+}
 
 function isOverdueClaim(claim: ExpenseClaim): boolean {
   return isOverdueUnreimbursed(claim.claim_date, claim.status);
@@ -348,7 +385,7 @@ export default function ExpenseManager({
         <div className="form-row">
           <div className="field">
             <label htmlFor="expense-date">日期</label>
-            <input id="expense-date" type="date" value={claimDate} onChange={(e) => setClaimDate(e.target.value)} />
+            <DateField id="expense-date" value={claimDate} onChange={setClaimDate} />
           </div>
           <div className="field">
             <label htmlFor="expense-title">事由</label>
@@ -442,7 +479,7 @@ export default function ExpenseManager({
       {categoryStats.length > 0 ? (
         <div style={{ margin: "18px 0 22px" }}>
           <div className="net-panel-label">
-            <span className="en">BY CATEGORY</span> · 分类统计（{monthFilter === "all" ? "全部月份" : monthFilter} · 当前可见范围）
+            分类统计（{monthFilter === "all" ? "全部月份" : monthFilter} · 当前可见范围）
           </div>
           <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
             {categoryStats.map((s) => (

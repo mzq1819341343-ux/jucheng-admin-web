@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import Link from "next/link";
 import KpiCard, { KpiValue } from "@/components/KpiCard";
+import MonthField from "@/components/MonthField";
 import RealtimePayrollExport from "@/components/RealtimePayrollExport";
 import { money2 } from "@/lib/format";
 import {
@@ -23,6 +24,7 @@ import {
   parseHandFillAmount,
   shanghaiYearMonth,
   showAccessoriesColumn,
+  demoRealtimeSalary,
   shownAfterDeduction,
   type RealtimeSalaryPerson,
   type RealtimeSalaryResponse,
@@ -80,6 +82,7 @@ export default function RealtimePayrollCard({
   summary = "full",
   month: monthProp,
   confirmRef,
+  demo = false,
 }: {
   role: SalaryRole;
   /** full：合计卡和草案表都在本卡。table：合计卡改由同页汇总承担，本卡只留草案表。 */
@@ -87,6 +90,7 @@ export default function RealtimePayrollCard({
   /** 与汇总共用的月份。传入后本卡不再单独放月份控件。 */
   month?: string;
   confirmRef?: MutableRefObject<() => boolean>;
+  demo?: boolean;
 }) {
   const canEdit = role === "owner";
   const [monthState, setMonthState] = useState(monthProp ?? shanghaiYearMonth);
@@ -156,6 +160,12 @@ export default function RealtimePayrollCard({
       setPhase("error");
       setMessage(text);
     };
+    if (demo) {
+      hasPayloadRef.current = true;
+      setPayload(demoRealtimeSalary(targetMonth));
+      setPhase("ready");
+      return;
+    }
     try {
       const res = await fetch(`/api/salary/realtime?month=${encodeURIComponent(targetMonth)}`, {
         cache: "no-store",
@@ -185,7 +195,7 @@ export default function RealtimePayrollCard({
     } catch {
       fail("实时工资草案读取失败");
     }
-  }, []);
+  }, [demo]);
 
   const beginLoad = useCallback(
     (targetMonth: string, quiet: boolean) => {
@@ -304,20 +314,12 @@ export default function RealtimePayrollCard({
       {monthProp === undefined ? (
         <div className="field salary-month">
           <label htmlFor="realtime-salary-month">月份</label>
-          <input
+          <MonthField
             id="realtime-salary-month"
-            type="month"
             value={month}
-            onChange={(e) => {
-              const next = e.target.value;
-              if (!/^\d{4}-\d{2}$/.test(next) || next === month) {
-                e.target.value = month;
-                return;
-              }
-              if (!confirmDiscard()) {
-                e.target.value = month;
-                return;
-              }
+            onCommit={(next) => {
+              if (!/^\d{4}-\d{2}$/.test(next) || next === month) return;
+              if (!confirmDiscard()) return;
               setOpenKey(null);
               setMonthState(next);
             }}

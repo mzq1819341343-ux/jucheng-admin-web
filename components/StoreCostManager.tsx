@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { StoreCost } from "@/lib/data";
 import { STORE_LABEL, COST_TYPE_LABEL, type CostType } from "@/lib/stores";
 import type { NamedStore } from "@/lib/store-catalog";
+import MonthField from "@/components/MonthField";
 import { money2 } from "@/lib/format";
 import { createBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase/config";
 import { runOptimistic } from "@/lib/optimistic";
@@ -325,13 +326,11 @@ export default function StoreCostManager({
             </div>
             <div className="field">
               <label htmlFor="uc-month">月份</label>
-              <input
+              <MonthField
                 id="uc-month"
-                type="month"
                 value={uMonth}
-                aria-invalid={uErrMonth ? true : undefined}
-                onChange={(e) => {
-                  setUMonth(e.target.value);
+                onCommit={(next) => {
+                  setUMonth(next);
                   setUErrMonth(null);
                 }}
               />
@@ -409,7 +408,7 @@ export default function StoreCostManager({
           </div>
           <div className="field">
             <label htmlFor="sc-month">月份</label>
-            <input id="sc-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+            <MonthField id="sc-month" value={month} onCommit={setMonth} />
           </div>
           <div className="field">
             <label htmlFor="sc-type">成本类型</label>

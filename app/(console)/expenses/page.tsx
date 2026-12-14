@@ -138,7 +138,6 @@ export default async function ExpensesPage({
             ? "只显示你创建的报销单，可新建、编辑、删除与切换状态。"
             : "全部报销单，可新建、编辑、删除与切换状态。"}
           未报销也计入当月已发生花费。
-          {user.demo ? " 当前为演示模式：本地样例数据，不写库。" : ""}
         </p>
 
         <SummaryCards

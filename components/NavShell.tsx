@@ -19,6 +19,7 @@ export default function NavShell({ children }: { children: ReactNode }) {
     const mq = window.matchMedia("(max-width: 900px)");
     function sync() {
       setNarrow(mq.matches);
+      if (mq.matches) closeDrawer();
     }
     sync();
     mq.addEventListener("change", sync);

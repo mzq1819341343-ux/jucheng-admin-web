@@ -53,7 +53,7 @@ export default async function SalaryPage() {
 
       {isLead(user.role) ? (
         <Suspense fallback={<div className="skel skel-block" aria-hidden="true" />}>
-          <SalaryLiveBoard role={user.role} />
+          <SalaryLiveBoard role={user.role} demo={user.demo} />
         </Suspense>
       ) : (
         <Suspense fallback={<div className="skel skel-block" aria-hidden="true" />}>

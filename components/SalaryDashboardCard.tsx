@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import KpiCard from "@/components/KpiCard";
 import { money2 } from "@/lib/format";
 import { dashboardHeadcount } from "@/lib/salary-dashboard";
+import MonthField from "@/components/MonthField";
 import {
   isYearMonth,
+  demoRealtimeSalary,
   shownAfterDeduction,
   type RealtimeSalaryResponse,
 } from "@/lib/salary-realtime";
@@ -26,10 +28,12 @@ function messageFor(status: number): string {
 export default function SalaryDashboardCard({
   month: monthProp,
   metricsOnly = false,
+  demo = false,
 }: {
   month?: string;
   /** 主视线只留四张合计。按人表不在这块重复。 */
   metricsOnly?: boolean;
+  demo?: boolean;
 }) {
   const [monthState, setMonthState] = useState(monthProp ?? "");
   const month = monthProp ?? monthState;
@@ -44,6 +48,11 @@ export default function SalaryDashboardCard({
       setPhase("error");
       setMessage("请选择月份");
       setPayload(null);
+      return;
+    }
+    if (demo) {
+      setPayload(demoRealtimeSalary(targetMonth));
+      setPhase("ready");
       return;
     }
     try {
@@ -74,7 +83,7 @@ export default function SalaryDashboardCard({
       setMessage("实时工资草案读取失败");
       setPayload(null);
     }
-  }, []);
+  }, [demo]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -102,16 +111,11 @@ export default function SalaryDashboardCard({
       {metricsOnly ? null : (
         <div className="field salary-month">
           <label htmlFor="salary-dashboard-month">月份</label>
-          <input
+          <MonthField
             id="salary-dashboard-month"
-            type="month"
             value={month}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (!isYearMonth(next)) {
-                event.target.value = month;
-                return;
-              }
+            onCommit={(next) => {
+              if (!isYearMonth(next)) return;
               setMonthState(next);
             }}
           />

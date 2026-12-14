@@ -74,7 +74,7 @@ export default function BusinessAccessToggles({
               disabled={busy}
               onChange={(e) => onToggle(b.id, e.target.checked)}
             />
-            {b.name}（<span className="en">{b.en}</span>）
+            {b.name}
           </label>
         ) : (
           <span key={b.id} className="access-toggle access-toggle-off">

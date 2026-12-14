@@ -15,6 +15,7 @@ import {
   type FetchJobLatest,
   type FetchJobScope,
 } from "@/lib/fetch-jobs";
+import MonthField from "@/components/MonthField";
 import { formatShanghaiDateTime, isYearMonth, shanghaiYearMonth } from "@/lib/salary-realtime";
 
 /**
@@ -157,16 +158,11 @@ export default function FetchJobsCard({ role }: { role: "owner" | "partner" }) {
         <div className="form-row">
           <div className="field salary-month">
             <label htmlFor="fetch-jobs-month">抓取月份</label>
-            <input
+            <MonthField
               id="fetch-jobs-month"
-              type="month"
               value={month}
-              onChange={(event) => {
-                const next = event.target.value;
-                if (!isYearMonth(next)) {
-                  event.target.value = month;
-                  return;
-                }
+              onCommit={(next) => {
+                if (!isYearMonth(next)) return;
                 setDispatchMessage("");
                 setDispatchError("");
                 setMonth(next);
