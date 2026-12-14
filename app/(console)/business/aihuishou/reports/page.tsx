@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { KpiValue } from "@/components/KpiCard";
-import ReportTabs, { resolveReportView } from "@/components/ReportTabs";
+import ReportTabs from "@/components/ReportTabs";
+import { resolveReportView } from "@/lib/report-view";
 import StoreCompare from "@/components/StoreCompare";
 import StoreCostsPanel from "@/components/StoreCostsPanel";
 import { NetBreakdownSection } from "@/components/NetBreakdown";
@@ -35,7 +36,7 @@ export default function AihuishouReportPage({
   searchParams: Promise<{ month?: string; year?: string; view?: string }>;
 }) {
   return (
-    <main className="container">
+    <main className="container no-enter calm">
       <h1 className="page-title">爱回收报表</h1>
       <Suspense fallback={<SectionSkeleton />}>
         <ReportsBody searchParams={searchParams} />

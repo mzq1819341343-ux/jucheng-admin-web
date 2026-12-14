@@ -697,18 +697,21 @@ footer.site-footer {
   .nav-toggle:checked ~ .nav-backdrop { display: block; }
   .nav-toggle:checked ~ .sidebar {
     transform: translateX(0);
+    visibility: visible;
     pointer-events: auto;
   }
   .sidebar {
     top: var(--nav-mobile-h);
     width: min(280px, 86vw);
     transform: translateX(-105%);
+    visibility: hidden;
     transition: transform 0.2s ease;
     z-index: 70;
     pointer-events: none;
   }
   .nav-toggle:checked ~ .sidebar.is-open {
     transform: translateX(0);
+    visibility: visible;
     pointer-events: auto;
   }
   .sidebar {
@@ -807,7 +810,41 @@ footer.site-footer {
   min-width: 0;
   max-width: 100%;
 }
-.report-tabs { margin: 0 0 8px; }
+.report-tabs { margin: 0 0 16px; }
+.report-tabs a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.calm #net-breakdown,
+.calm #net-breakdown strong,
+.calm #net-breakdown span,
+.calm .contract-card,
+.calm .contract-card .plain,
+.calm .contract-card .plain li,
+.calm .contract-card .biz-name {
+  opacity: 1;
+}
+.calm #net-breakdown,
+.calm #net-breakdown strong,
+.calm .contract-card .plain li,
+.calm .contract-card .biz-name {
+  color: var(--text);
+}
+@media (max-width: 720px) {
+  .report-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .report-tabs .chip { width: 100%; }
+  .calm .compare-page > .section-title:first-child,
+  .calm .section-title:first-of-type {
+    margin-top: 8px;
+  }
+}
 .compare-filter-label {
   flex: none;
   color: var(--muted);
