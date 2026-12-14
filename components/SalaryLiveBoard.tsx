@@ -7,7 +7,7 @@ import SalaryDashboardCard from "@/components/SalaryDashboardCard";
 import MonthField from "@/components/MonthField";
 import { isYearMonth, shanghaiYearMonth } from "@/lib/salary-realtime";
 
-export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" }) {
+export default function SalaryLiveBoard({ role, demo = false }: { role: "owner" | "partner"; demo?: boolean }) {
   const router = useRouter();
   const requested = useSearchParams().get("month");
   const [month, setMonth] = useState(isYearMonth(requested) ? requested : shanghaiYearMonth());
@@ -36,9 +36,9 @@ export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" })
       </div>
       <div className="salary-metrics-block">
         <h2 className="section-title">汇总</h2>
-        <SalaryDashboardCard month={month} metricsOnly />
+        <SalaryDashboardCard month={month} metricsOnly demo={demo} />
       </div>
-      <RealtimePayrollCard role={role} summary="table" month={month} confirmRef={confirmRef} />
+      <RealtimePayrollCard role={role} summary="table" month={month} confirmRef={confirmRef} demo={demo} />
     </section>
   );
 }

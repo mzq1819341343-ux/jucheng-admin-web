@@ -346,10 +346,10 @@ export type { MemberInvite };
 export const FALLBACK_MEMBER_INVITES: MemberInvite[] = [
   {
     id: "demo-invite-registered",
-    email: "staff-demo@example.com",
+    email: "sample-a@example.com",
     intended_role: "partner",
     intended_businesses: ["aihuishou"],
-    note: "演示意向：对方已注册（显示名即邮箱），可一键对齐",
+    note: "对方已注册，可对齐",
     status: "pending",
     created_by: null,
     created_at: "2026-10-27T09:00:00+08:00",
@@ -358,10 +358,10 @@ export const FALLBACK_MEMBER_INVITES: MemberInvite[] = [
   },
   {
     id: "demo-invite-unregistered",
-    email: "partner-demo@example.com",
+    email: "sample-b@example.com",
     intended_role: "partner",
     intended_businesses: ["aihuishou"],
-    note: "演示意向：对方尚未注册，先去控制台发邀请",
+    note: "对方尚未注册",
     status: "pending",
     created_by: null,
     created_at: "2026-10-27T09:05:00+08:00",
@@ -370,10 +370,10 @@ export const FALLBACK_MEMBER_INVITES: MemberInvite[] = [
   },
   {
     id: "demo-invite-aligned",
-    email: "aligned-demo@example.com",
+    email: "sample-c@example.com",
     intended_role: "staff",
     intended_businesses: [],
-    note: "演示意向：已对齐示例",
+    note: "已对齐",
     status: "aligned",
     created_by: null,
     created_at: "2026-10-26T18:00:00+08:00",

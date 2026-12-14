@@ -24,6 +24,7 @@ import {
   parseHandFillAmount,
   shanghaiYearMonth,
   showAccessoriesColumn,
+  demoRealtimeSalary,
   shownAfterDeduction,
   type RealtimeSalaryPerson,
   type RealtimeSalaryResponse,
@@ -81,6 +82,7 @@ export default function RealtimePayrollCard({
   summary = "full",
   month: monthProp,
   confirmRef,
+  demo = false,
 }: {
   role: SalaryRole;
   /** full：合计卡和草案表都在本卡。table：合计卡改由同页汇总承担，本卡只留草案表。 */
@@ -88,6 +90,7 @@ export default function RealtimePayrollCard({
   /** 与汇总共用的月份。传入后本卡不再单独放月份控件。 */
   month?: string;
   confirmRef?: MutableRefObject<() => boolean>;
+  demo?: boolean;
 }) {
   const canEdit = role === "owner";
   const [monthState, setMonthState] = useState(monthProp ?? shanghaiYearMonth);
@@ -157,6 +160,12 @@ export default function RealtimePayrollCard({
       setPhase("error");
       setMessage(text);
     };
+    if (demo) {
+      hasPayloadRef.current = true;
+      setPayload(demoRealtimeSalary(targetMonth));
+      setPhase("ready");
+      return;
+    }
     try {
       const res = await fetch(`/api/salary/realtime?month=${encodeURIComponent(targetMonth)}`, {
         cache: "no-store",
@@ -186,7 +195,7 @@ export default function RealtimePayrollCard({
     } catch {
       fail("实时工资草案读取失败");
     }
-  }, []);
+  }, [demo]);
 
   const beginLoad = useCallback(
     (targetMonth: string, quiet: boolean) => {

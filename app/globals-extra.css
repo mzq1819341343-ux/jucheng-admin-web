@@ -2169,6 +2169,7 @@ body:has(.app-shell) .site-footer {
 }
 .app-shell .clock-field { width: 4.75rem; }
 .app-shell .month-field { width: 6.5rem; }
+.app-shell .date-field { width: 8rem; text-align: center; font-variant-numeric: tabular-nums; }
 .app-shell .briefing-slot,
 .app-shell .briefing-alert { border-bottom-color: var(--line); }
 .app-shell .briefing-glance span,

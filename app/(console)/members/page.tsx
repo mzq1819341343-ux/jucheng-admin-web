@@ -10,7 +10,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
     key: "owner",
     role: (
       <>
-        老板（<span className="en">owner</span>）
+        老板
       </>
     ),
     can: "全部页面与汇总；成员管理（建号、改角色、按板块授权）；数据导入与抓取配置。",
@@ -20,7 +20,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
     key: "partner",
     role: (
       <>
-        合伙人（<span className="en">partner</span>）
+        合伙人
       </>
     ),
     can: "被授权板块的经营汇总：仪表盘、报表（含工资成本、净利暂定）、多店对比、刷新状态。",
@@ -30,7 +30,7 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
     key: "staff",
     role: (
       <>
-        店员（<span className="en">staff</span>）
+        店员
       </>
     ),
     can: (
@@ -44,10 +44,9 @@ const ROLE_DOCS: { key: string; role: React.ReactNode; can: React.ReactNode; can
 
 /** 演示模式下的示例成员（仅演示勾选交互，不落库） */
 const DEMO_MEMBERS: Profile[] = [
-  { id: "demo-partner", role: "partner", display_name: "演示合伙人", store_scope: "all" },
-  { id: "demo-staff", role: "staff", display_name: "演示店员", store_scope: "all" },
-  // 显示名即邮箱 = 新注册账号的默认形态（handle_new_user 触发器），供待邀请名单演示按邮箱匹配
-  { id: "demo-new-staff", role: "staff", display_name: "staff-demo@example.com", store_scope: "all" },
+  { id: "demo-partner", role: "partner", display_name: "示例合伙人", store_scope: "all" },
+  { id: "demo-staff", role: "staff", display_name: "示例店员", store_scope: "all" },
+  { id: "demo-new-staff", role: "staff", display_name: "sample-a@example.com", store_scope: "all" },
 ];
 const DEMO_GRANTS: Record<string, string[]> = {
   "demo-partner": ["aihuishou"],
