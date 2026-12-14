@@ -1800,10 +1800,10 @@ nextjs-portal { display: none !important; }
 .app-shell .app-main,
 .app-shell + .site-footer,
 body:has(.app-shell) .site-footer {
-  background: #f2f3f5;
+  background: #eef2f8;
 }
 body:has(.app-shell) {
-  background: #f2f3f5;
+  background: #eef2f8;
   background-image: none;
 }
 body:has(.app-shell) .nav-mobile-bar {
@@ -1888,24 +1888,32 @@ body:has(.app-shell) .site-footer {
 .app-shell .cost-details,
 .app-shell .annual-strip,
 .app-shell .salary-fold,
-.app-shell .help-notice {
+.app-shell .help-notice,
+.app-shell .overview-page .ov-metric,
+.app-shell .overview-page .ov-panel,
+.app-shell .overview-page .ov-jump,
+.app-shell .alert-bar {
   background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  box-shadow: none;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(20, 32, 51, 0.04), 0 8px 24px rgba(15, 44, 89, 0.06);
   animation: none;
 }
-.app-shell .card { padding: 12px 16px; }
+.app-shell .card { padding: 16px 18px; }
 .app-shell .card.table-wrap { padding: 0; overflow: hidden; }
 .app-shell .kpi-card,
 .app-shell .biz-card,
 .app-shell .net-panel,
 .app-shell .net-summary-card,
-.app-shell .hero-net { padding: 12px 16px; }
+.app-shell .hero-net { padding: 16px 18px; }
 .app-shell .kpi-card:hover,
 .app-shell a.biz-card:hover,
+.app-shell a.ov-metric:hover {
+  transform: none;
+  box-shadow: 0 1px 2px rgba(20, 32, 51, 0.04), 0 10px 28px rgba(15, 44, 89, 0.08);
+}
 .app-shell .btn:hover,
-.app-shell a.btn:hover { transform: none; box-shadow: none; }
+.app-shell a.btn:hover { transform: none; }
 
 .app-shell .kpi-value,
 .app-shell .hero-net .kpi-value,
@@ -2180,6 +2188,9 @@ body:has(.app-shell) .site-footer {
   font-weight: 600;
 }
 .app-shell .compare-month-grid { gap: 6px; }
+.app-shell .briefing-slot {
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+}
 .app-shell .demo-bar { display: none; }
 .login-wrap { background: #f2f3f5; }
 .login-wrap::before,
@@ -2214,10 +2225,118 @@ body:has(.app-shell) .site-footer {
   .app-shell .report-tabs .chip:nth-child(2n) { border-right: 0; }
   .app-shell .report-tabs .chip:nth-last-child(-n+2) { border-bottom: 0; }
   .app-shell .briefing-slot {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "name switch" "time time";
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: "icon name switch" "icon time time";
   }
+  .app-shell .briefing-slot::before { grid-area: icon; }
   .app-shell .briefing-slot > div { grid-area: name; }
-  .app-shell .briefing-slot .clock-field { grid-area: time; width: 100%; }
+  .app-shell .briefing-slot .clock-field { grid-area: time; width: auto; justify-self: start; }
   .app-shell .briefing-slot .briefing-switch { grid-area: switch; justify-self: end; }
 }
+
+.app-shell .overview-page .ov-jump { padding: 14px 16px; }
+.app-shell .overview-page .ov-metric,
+.app-shell .kpi-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding: 16px;
+}
+.app-shell .overview-page .ov-metric::before,
+.app-shell .kpi-card::before,
+.app-shell .briefing-slot::before,
+.app-shell .alert-bar::before,
+.app-shell .briefing-glance p::before {
+  content: "";
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background-color: #e8f3ff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23245bdb' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 19V10M12 19V5M19 19v-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 18px 18px;
+}
+.app-shell .overview-page .ov-metric::before,
+.app-shell .kpi-card::before {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+}
+.app-shell .overview-page .ov-metric > *,
+.app-shell .kpi-card > * { grid-column: 2; }
+.app-shell .ov-metrics > :nth-child(6n+2)::before,
+.app-shell .kpi-row > :nth-child(6n+2)::before,
+.app-shell .briefing-slots > :nth-child(6n+2)::before,
+.app-shell .briefing-slots > :nth-child(6n+2) .briefing-slot::before {
+  background-color: #e7f8ef;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f8a4c' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3Cpath d='M12 9v3l2 2'/%3E%3C/svg%3E");
+}
+.app-shell .ov-metrics > :nth-child(6n+3)::before,
+.app-shell .kpi-row > :nth-child(6n+3)::before,
+.app-shell .briefing-slots > :nth-child(6n+3)::before,
+.app-shell .briefing-slots > :nth-child(6n+3) .briefing-slot::before {
+  background-color: #fff4d6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b7791f' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 8h16v10H4zM8 8V6h8v2'/%3E%3C/svg%3E");
+}
+.app-shell .ov-metrics > :nth-child(6n+4)::before,
+.app-shell .kpi-row > :nth-child(6n+4)::before,
+.app-shell .briefing-slots > :nth-child(6n+4)::before,
+.app-shell .briefing-slots > :nth-child(6n+4) .briefing-slot::before {
+  background-color: #f3e8ff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237c3aed' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M3 12h18M12 4a12 12 0 0 1 0 16M12 4a12 12 0 0 0 0 16'/%3E%3C/svg%3E");
+}
+.app-shell .ov-metrics > :nth-child(6n+5)::before,
+.app-shell .kpi-row > :nth-child(6n+5)::before,
+.app-shell .briefing-slots > :nth-child(6n+5)::before,
+.app-shell .briefing-slots > :nth-child(6n+5) .briefing-slot::before {
+  background-color: #ffecef;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e11d48' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 4l8 14H4zM12 10v4M12 16.5v.5'/%3E%3C/svg%3E");
+}
+.app-shell .ov-metrics > :nth-child(6n+6)::before,
+.app-shell .kpi-row > :nth-child(6n+6)::before,
+.app-shell .briefing-slots > :nth-child(6n+6)::before,
+.app-shell .briefing-slots > :nth-child(6n+6) .briefing-slot::before {
+  background-color: #e6f7f7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E");
+}
+.app-shell .briefing-slots { padding: 4px 8px; }
+.app-shell .briefing-slot {
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 8px;
+}
+.app-shell .briefing-glance {
+  align-items: center;
+}
+.app-shell .briefing-glance p {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+}
+.app-shell .briefing-glance p::before { grid-row: 1 / span 2; }
+.app-shell .briefing-glance p:nth-child(2)::before { background-color: #ffecef; }
+.app-shell .briefing-glance p:nth-child(3)::before { background-color: #e7f8ef; }
+.app-shell .alert-bar {
+  background: #fff;
+  color: var(--ink);
+  padding: 14px 16px;
+}
+.app-shell .alert-bar::before { flex: none; background-color: #ffecef; }
+.app-shell .ov-rank-pos {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #e8f3ff;
+  color: #245bdb;
+  font-weight: 600;
+}
+.app-shell .ov-rank-item:nth-child(5n+2) .ov-rank-pos { background: #e7f8ef; color: #1f8a4c; }
+.app-shell .ov-rank-item:nth-child(5n+3) .ov-rank-pos { background: #fff4d6; color: #b7791f; }
+.app-shell .ov-rank-item:nth-child(5n+4) .ov-rank-pos { background: #f3e8ff; color: #7c3aed; }
+.app-shell .ov-rank-item:nth-child(5n+5) .ov-rank-pos { background: #ffecef; color: #e11d48; }
+.app-shell .report-tabs { border-radius: 12px; }
