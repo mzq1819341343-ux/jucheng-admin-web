@@ -4,8 +4,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LogoutButton from "./LogoutButton";
-import DemoRoleSwitcher from "./DemoRoleSwitcher";
-import DemoBizSwitcher from "./DemoBizSwitcher";
 import NavShell from "./NavShell";
 import { BRAND_SLOGAN } from "@/lib/brand";
 import {
@@ -190,7 +188,6 @@ function UserFoot({ role, demo, email }: { role: ConsoleRole; demo: boolean; ema
     <div className="userbox">
       <span className="user-role">
         {ROLE_LABEL[role]}
-        {demo ? "（演示）" : ""}
       </span>
       {email ? (
         <span className="user-email en" title={email}>
@@ -223,7 +220,6 @@ function StudioNav({ chrome }: { chrome: ConsoleNavChrome }) {
         <Link href="/" className="brand-name">
           聚成
         </Link>
-        <span className="brand-slogan">{BRAND_SLOGAN}</span>
       </div>
       <nav className="menu menu-flat" aria-label="主导航">
         <p className="menu-label">经营</p>
@@ -270,23 +266,10 @@ function NavSkeleton() {
 }
 
 export function ConsoleDemoBar() {
-  const pathname = usePathname();
-  const chrome = useConsoleNavChrome();
-  if (!chrome?.demo || isStudioPath(pathname)) return null;
-  return (
-    <div className="demo-bar">
-      <DemoRoleSwitcher current={chrome.role} />
-      <DemoBizSwitcher current={chrome.demoBiz} />
-      <span className="demo-note">
-        演示模式：当前为汇总样例数据，可切换角色与业务授权，查看不同权限下的页面差异。
-      </span>
-    </div>
-  );
+  return null;
 }
 
 export default function Nav() {
   const chrome = useConsoleNavChrome();
-  const pathname = usePathname();
-  const studio = isStudioPath(pathname);
-  return <NavShell>{chrome ? (studio ? <StudioNav chrome={chrome} /> : <NavBody chrome={chrome} />) : <NavSkeleton />}</NavShell>;
+  return <NavShell>{chrome ? <StudioNav chrome={chrome} /> : <NavSkeleton />}</NavShell>;
 }

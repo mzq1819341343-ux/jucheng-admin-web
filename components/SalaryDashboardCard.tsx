@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import KpiCard from "@/components/KpiCard";
 import { money2 } from "@/lib/format";
 import { dashboardHeadcount } from "@/lib/salary-dashboard";
+import MonthField from "@/components/MonthField";
 import {
   isYearMonth,
   shownAfterDeduction,
@@ -102,16 +103,11 @@ export default function SalaryDashboardCard({
       {metricsOnly ? null : (
         <div className="field salary-month">
           <label htmlFor="salary-dashboard-month">月份</label>
-          <input
+          <MonthField
             id="salary-dashboard-month"
-            type="month"
             value={month}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (!isYearMonth(next)) {
-                event.target.value = month;
-                return;
-              }
+            onCommit={(next) => {
+              if (!isYearMonth(next)) return;
               setMonthState(next);
             }}
           />

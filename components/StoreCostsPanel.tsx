@@ -41,7 +41,6 @@ export default async function StoreCostsPanel() {
         <p className="page-desc">
           各店分月成本（房租 / 水电 / 其他）{isOwner ? "，可录入与修改" : "，只读"}。
           已录入成本进入仪表盘净利核算，未录入的类型未取得、不计入。
-          {user.demo ? " 当前为演示模式，表单仅本地演示。" : ""}
         </p>
 
         <h2 className="section-title">合同台账</h2>

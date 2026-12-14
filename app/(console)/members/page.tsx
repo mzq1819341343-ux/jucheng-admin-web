@@ -87,7 +87,6 @@ export default async function MembersPage() {
         <h1 className="page-title">成员与权限</h1>
         <p className="page-desc">
           当前用户角色：<strong>{ROLE_LABEL[user.role]}</strong>
-          {user.demo ? "（演示模式，成员页可切换演示角色）" : ""}
           {user.email ? `｜账号：${user.email}` : ""}
         </p>
 

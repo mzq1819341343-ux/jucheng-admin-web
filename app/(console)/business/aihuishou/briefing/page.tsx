@@ -43,7 +43,7 @@ async function BriefingBody() {
       : null;
   const sightings: StoreSighting[] = storeMetrics.rows.map((row) => ({ id: row.scope, name: null }));
   let dailyNote: string | null = "按日店名只有老板能看，这里按月度门店核对。";
-  if (user.demo) dailyNote = "演示数据没有按日店名，这里按月度门店核对。";
+  if (user.demo) dailyNote = "这里按月度门店核对。";
   if (ownerLive && daily && daily.ok) {
     dailyNote = null;
     for (const row of daily.detail) sightings.push({ id: null, name: row.store_name });

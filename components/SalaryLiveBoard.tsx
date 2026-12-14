@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import RealtimePayrollCard from "@/components/RealtimePayrollCard";
 import SalaryDashboardCard from "@/components/SalaryDashboardCard";
+import MonthField from "@/components/MonthField";
 import { isYearMonth, shanghaiYearMonth } from "@/lib/salary-realtime";
 
 export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" }) {
@@ -22,20 +23,12 @@ export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" })
       <div className="salary-toolbar">
         <div className="field salary-month">
           <label htmlFor="salary-live-month">月份</label>
-          <input
+          <MonthField
             id="salary-live-month"
-            type="month"
             value={month}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (!isYearMonth(next) || next === month) {
-                event.target.value = month;
-                return;
-              }
-              if (!confirmRef.current()) {
-                event.target.value = month;
-                return;
-              }
+            onCommit={(next) => {
+              if (!isYearMonth(next) || next === month) return;
+              if (!confirmRef.current()) return;
               commitMonth(next);
             }}
           />

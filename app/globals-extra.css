@@ -1785,258 +1785,349 @@ table.report tr.row-selected td { background: var(--notice-bg); }
   .report-poster a.btn { width: 100%; }
 }
 
-/* 报表、经营通报：白底、同一套按钮、表格对齐。其他页面不套这组选择器。 */
-body:has(.studio-page) {
-  background: #fff;
-  background-image: none;
-}
-body:has(.studio-page) .app-main,
-body:has(.studio-page) .site-footer,
-body:has(.studio-page) .nav-mobile-bar {
-  background: #fff;
-}
-body:has(.studio-page) .site-footer { border-top-color: #e6e8ec; }
-body:has(.studio-page) .nav-mobile-bar { border-bottom-color: #e6e8ec; }
-body:has(.studio-page) .nav-burger {
-  border-radius: 6px;
-  border-color: #d0d5dd;
-}
-body:has(.studio-page) nextjs-portal { display: none !important; }
+/* 全站后台：浅灰底、白面板、同一套字和控件。 */
+nextjs-portal { display: none !important; }
 
-.sidebar .menu-flat .menu-label {
-  margin: 16px 12px 2px;
-  padding: 0;
-  color: var(--sidebar-muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0.04em;
-}
-.sidebar .menu-flat .menu-label:first-child { margin-top: 0; }
-.sidebar .menu-flat a.menu-split { margin-top: 12px; }
-
-.studio-page {
-  --line: #e6e8ec;
-  --line-strong: #d0d5dd;
-  --ink: #142033;
-  --quiet: #5c6778;
-  background: #fff;
+.app-shell {
+  --ink: #1d2129;
+  --quiet: #86909c;
+  --line: #e5e6eb;
   color: var(--ink);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.studio-page.container { padding: 28px 32px 96px; }
-.studio-page h1.page-title {
-  margin: 0 0 20px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.3;
-  color: var(--ink);
-}
-.studio-page .page-desc {
-  margin: 0 0 16px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--quiet);
-}
-.studio-page .section-title,
-.studio-page.calm .section-title:first-of-type {
-  margin: 28px 0 12px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.4;
-  color: var(--ink);
-}
-.studio-page .biz-en { display: none; }
-.studio-page .card,
-.studio-page .biz-card,
-.studio-page .kpi-card,
-.studio-page .net-panel,
-.studio-page .net-summary-card,
-.studio-page .cost-details,
-.studio-page .annual-strip {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: none;
-}
-.studio-page .card { padding: 16px 18px; }
-.studio-page .card.table-wrap { padding: 0; }
-.studio-page .kpi-card:hover,
-.studio-page a.biz-card:hover { transform: none; box-shadow: none; }
-.studio-page .net-panel-label,
-.studio-page .kpi-label,
-.studio-page .compare-filter-label,
-.studio-page .compare-main-label {
-  letter-spacing: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--quiet);
-}
-.studio-page .kpi-value,
-.studio-page .compare-main strong { --kpi-fs: 22px; font-size: 22px; }
-.studio-page .compare-store { font-size: 15px; }
-.studio-page .net-line,
-.studio-page .compare-card .net-line {
-  border-bottom-color: var(--line);
-  font-size: 14px;
-}
-.studio-page .net-line strong,
-.studio-page .compare-card .net-line strong {
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.studio-page table.report { font-size: 14px; }
-.studio-page table.report th,
-.studio-page table.report td {
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
   font-size: 14px;
   font-weight: 400;
-  line-height: 1.45;
-  vertical-align: middle;
-  white-space: nowrap;
   font-variant-numeric: tabular-nums lining-nums;
-  background: #fff;
 }
-.studio-page table.report thead th,
-.studio-page table.report thead th:first-child {
+.app-shell .app-main,
+.app-shell + .site-footer,
+body:has(.app-shell) .site-footer {
+  background: #f2f3f5;
+}
+body:has(.app-shell) {
+  background: #f2f3f5;
+  background-image: none;
+}
+body:has(.app-shell) .nav-mobile-bar {
   background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+body:has(.app-shell) .nav-burger {
+  border-radius: 2px;
+  border-color: var(--line);
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+body:has(.app-shell) .site-footer {
+  border-top-color: var(--line);
+  font-size: 12px;
   color: var(--quiet);
-  font-size: 13px;
-  font-weight: 500;
-  border-bottom: 1px solid var(--line-strong);
-}
-.studio-page table.report th:first-child,
-.studio-page table.report td:first-child {
-  text-align: left;
-  background: #fff;
-}
-.studio-page table.report tbody tr:hover,
-.studio-page table.report tbody tr:hover td,
-.studio-page table.report tbody tr:hover td:first-child,
-.studio-page table.report tr.total td,
-.studio-page table.report tr.total td:first-child {
-  background: #fff;
-}
-.studio-page table.report tr.total td {
-  font-size: 14px;
-  font-weight: 600;
-  border-top: 1px solid var(--line-strong);
-  border-bottom: 0;
-}
-.studio-page.briefing-page table.report td:nth-child(5),
-.studio-page .briefing-page table.report td:nth-child(5) {
-  text-align: left;
-  white-space: normal;
+  padding: 16px;
 }
 
-.studio-page .chip,
-.studio-page .btn,
-.studio-page a.btn,
-.studio-page .tag,
-.studio-page .briefing-switch {
-  border-radius: 6px;
-  min-height: 36px;
+.sidebar .brand-slogan { display: none; }
+.sidebar .menu-flat .menu-label {
+  margin: 14px 10px 2px;
+  padding: 0;
+  color: rgba(232, 240, 250, 0.55);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+.sidebar .menu-flat .menu-label:first-child { margin-top: 0; }
+.sidebar .menu-flat a.menu-split { margin-top: 10px; }
+.sidebar .menu a,
+.sidebar .menu-group-toggle {
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.sidebar .user-role { font-size: 13px; font-weight: 400; }
+.sidebar .user-email { font-size: 12px; font-weight: 400; }
+
+.app-shell .container {
+  max-width: none;
+  padding: 16px 20px 48px;
+  animation: none;
+}
+.app-shell h1.page-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.app-shell .page-desc {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--quiet);
+  font-weight: 400;
+}
+.app-shell .section-title,
+.app-shell.calm .section-title,
+.app-shell .calm .section-title,
+.app-shell .section-title:first-of-type {
+  margin: 16px 0 8px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.app-shell .eyebrow,
+.app-shell .biz-en { display: none; }
+
+.app-shell .card,
+.app-shell .biz-card,
+.app-shell .kpi-card,
+.app-shell .net-panel,
+.app-shell .net-summary-card,
+.app-shell .hero-net,
+.app-shell .cost-details,
+.app-shell .annual-strip,
+.app-shell .salary-fold,
+.app-shell .help-notice {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: none;
+  animation: none;
+}
+.app-shell .card { padding: 12px 16px; }
+.app-shell .card.table-wrap { padding: 0; overflow: hidden; }
+.app-shell .kpi-card,
+.app-shell .biz-card,
+.app-shell .net-panel,
+.app-shell .net-summary-card,
+.app-shell .hero-net { padding: 12px 16px; }
+.app-shell .kpi-card:hover,
+.app-shell a.biz-card:hover,
+.app-shell .btn:hover,
+.app-shell a.btn:hover { transform: none; box-shadow: none; }
+
+.app-shell .kpi-value,
+.app-shell .hero-net .kpi-value,
+.app-shell .compare-main strong,
+.app-shell .biz-num b,
+.app-shell .biz-name,
+.app-shell .salary-page .kpi-value {
+  --kpi-fs: 18px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.app-shell .kpi-label,
+.app-shell .net-panel-label,
+.app-shell .compare-filter-label,
+.app-shell .compare-main-label,
+.app-shell .hero-net-label {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--quiet);
+}
+.app-shell .compare-store { font-size: 14px; font-weight: 600; }
+.app-shell .net-line,
+.app-shell .compare-card .net-line {
+  font-size: 13px;
+  border-bottom-color: var(--line);
+}
+.app-shell .net-line strong,
+.app-shell .compare-card .net-line strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app-shell .salary-page {
+  --sal-fs-page: 18px;
+  --sal-fs-title: 14px;
+  --sal-fs-body: 12px;
+  --sal-fs-meta: 12px;
+  --sal-fs-kpi: 18px;
+  --sal-table-people: 0px;
+  --sal-table-hand: 0px;
+  --sal-table-roster: 0px;
+  --sal-table-import: 0px;
+  --sal-table-dash: 0px;
+}
+
+.app-shell .table-wrap { overflow: hidden; }
+.app-shell table.report,
+.app-shell table.report.salary-people,
+.app-shell table.report.salary-people.salary-people-hand,
+.app-shell table.report.employee-roster,
+.app-shell table.report.salary-dashboard,
+.app-shell .salary-import-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.app-shell table.report th,
+.app-shell table.report td {
+  padding: 7px 6px;
+  border-bottom: 1px solid #f0f1f3;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  vertical-align: middle;
+  background: #fff;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.app-shell table.report th {
+  white-space: normal;
+  color: var(--quiet);
+  background: #fafbfc;
+  font-weight: 400;
+  border-bottom-color: var(--line);
+}
+.app-shell table.report thead th,
+.app-shell table.report thead th:first-child { background: #fafbfc; }
+.app-shell table.report td {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.app-shell table.report th:first-child,
+.app-shell table.report td:first-child {
+  text-align: left;
+  background: #fff;
+}
+.app-shell table.report thead th:first-child { background: #fafbfc; }
+.app-shell table.report tbody tr:hover td,
+.app-shell table.report tbody tr:hover td:first-child,
+.app-shell table.report tr.total td,
+.app-shell table.report tr.total td:first-child { background: #fff; }
+.app-shell table.report tr.total td {
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+}
+.app-shell table.report td.commission-cell,
+.app-shell .commission-lines {
+  min-width: 0;
+  max-width: none;
+  white-space: normal;
+}
+.app-shell .compare-total-split { white-space: normal; display: block; }
+.app-shell .compare-page table.report td,
+.app-shell .compare-page table.report th { white-space: normal; }
+
+.app-shell .chip,
+.app-shell .btn,
+.app-shell a.btn,
+.app-shell .tag,
+.app-shell .briefing-switch,
+.app-shell .flow-steps li,
+.app-shell .salary-kind {
+  border-radius: 2px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 400;
   letter-spacing: 0;
   box-shadow: none;
 }
-.studio-page .chip {
-  border: 1px solid var(--line-strong);
+.app-shell .chip {
+  border: 1px solid var(--line);
   background: #fff;
   color: var(--ink);
-  padding: 6px 12px;
+  padding: 0 10px;
 }
-.studio-page .chip:hover { color: var(--ink); border-color: #1e4fd7; background: #fff; }
-.studio-page .chip-active,
-.studio-page .chip[aria-current="page"] {
-  background: #1e4fd7;
-  border-color: #1e4fd7;
+.app-shell .chip:hover { color: var(--ink); border-color: #1664ff; background: #fff; }
+.app-shell .chip-active,
+.app-shell .chip[aria-current="page"] {
+  background: #1664ff;
+  border-color: #1664ff;
   color: #fff;
 }
-.studio-page .chip-active:hover,
-.studio-page .chip[aria-current="page"]:hover { color: #fff; }
-.studio-page .report-tabs {
-  display: flex;
+.app-shell .chip-active:hover,
+.app-shell .chip[aria-current="page"]:hover { color: #fff; }
+.app-shell .report-tabs {
+  display: inline-flex;
   flex-wrap: nowrap;
   gap: 0;
   width: max-content;
   max-width: 100%;
-  margin: 0 0 4px;
+  margin: 0 0 8px;
   padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
   overflow: hidden;
   background: #fff;
 }
-.studio-page .report-tabs .chip {
+.app-shell .report-tabs .chip {
   width: auto;
   border: 0;
   border-radius: 0;
-  border-right: 1px solid var(--line-strong);
-  min-height: 40px;
-  padding: 8px 18px;
+  border-right: 1px solid var(--line);
+  min-height: 32px;
+  padding: 0 16px;
 }
-.studio-page .report-tabs .chip:last-child { border-right: 0; }
-.studio-page .report-tabs .chip:hover { background: #fff; color: #1e4fd7; }
-.studio-page .report-tabs .chip[aria-current="page"],
-.studio-page .report-tabs .chip-active,
-.studio-page .report-tabs .chip-active:hover,
-.studio-page .report-tabs a[aria-current="page"] {
-  background: #1e4fd7;
+.app-shell .report-tabs .chip:last-child { border-right: 0; }
+.app-shell .report-tabs .chip:hover { background: #fff; color: #1664ff; }
+.app-shell .report-tabs .chip[aria-current="page"],
+.app-shell .report-tabs .chip-active,
+.app-shell .report-tabs a[aria-current="page"],
+.app-shell .report-tabs .chip-active:hover {
+  background: #1664ff;
   color: #fff;
   border-color: transparent;
 }
-.studio-page .btn,
-.studio-page a.btn {
-  background: #1e4fd7;
-  border: 1px solid #1e4fd7;
+.app-shell .btn,
+.app-shell a.btn {
+  background: #1664ff;
+  border: 1px solid #1664ff;
   color: #fff;
-  padding: 7px 14px;
+  min-height: 32px;
+  padding: 0 14px;
 }
-.studio-page .btn:hover,
-.studio-page a.btn:hover {
-  transform: none;
-  background: #1a45c0;
-  border-color: #1a45c0;
+.app-shell .btn:hover,
+.app-shell a.btn:hover {
+  background: #0e42d2;
+  border-color: #0e42d2;
   color: #fff;
 }
-.studio-page .btn-ghost,
-.studio-page a.btn-ghost {
+.app-shell .btn-ghost,
+.app-shell a.btn-ghost {
   background: #fff;
   color: var(--ink);
-  border-color: var(--line-strong);
+  border-color: var(--line);
 }
-.studio-page .btn-ghost:hover,
-.studio-page a.btn-ghost:hover {
+.app-shell .btn-ghost:hover,
+.app-shell a.btn-ghost:hover {
   background: #fff;
-  color: var(--ink);
-  border-color: #1e4fd7;
+  color: #1664ff;
+  border-color: #1664ff;
 }
-.studio-page .tag {
+.app-shell .tag {
   background: #fff;
-  border-color: var(--line-strong);
-  color: var(--quiet);
-  padding: 2px 8px;
   min-height: 0;
+  padding: 1px 6px;
+  font-size: 12px;
+  color: var(--quiet);
 }
-.studio-page .briefing-switch {
+.app-shell .briefing-switch {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 52px;
-  padding: 0 12px;
-  border: 1px solid var(--line-strong);
+  justify-self: end;
+  width: auto;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
   background: #fff;
   color: var(--ink);
 }
-.studio-page .briefing-switch input {
+.app-shell .overview-page .ov-month-btn {
+  border-radius: 2px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.app-shell .briefing-switch input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2045,69 +2136,88 @@ body:has(.studio-page) nextjs-portal { display: none !important; }
   opacity: 0;
   cursor: pointer;
 }
-.studio-page .briefing-switch:has(input:checked) {
-  background: #1e4fd7;
-  border-color: #1e4fd7;
+.app-shell .briefing-switch:has(input:checked) {
+  background: #1664ff;
+  border-color: #1664ff;
   color: #fff;
 }
-.studio-page .briefing-switch:has(input:disabled) { opacity: 0.55; }
-.studio-page .briefing-switch:has(input:focus-visible) { outline: 2px solid #1e4fd7; outline-offset: 2px; }
-.studio-page input:not([type="checkbox"]):not([type="radio"]),
-.studio-page select,
-.studio-page textarea {
-  border-radius: 6px;
-  border: 1px solid var(--line-strong);
+.app-shell input:not([type="checkbox"]):not([type="radio"]),
+.app-shell select,
+.app-shell textarea,
+.app-shell .clock-field {
+  border-radius: 2px;
+  border: 1px solid var(--line);
   background: #fff;
   color: var(--ink);
-  font-size: 14px;
-  min-height: 36px;
-}
-.studio-page .briefing-slot,
-.studio-page .briefing-alert { border-bottom-color: var(--line); }
-.studio-page .briefing-glance span,
-.studio-page .briefing-check span,
-.studio-page .briefing-slot > div > span,
-.studio-page .briefing-alert p,
-.studio-page .briefing-qr p {
-  color: var(--quiet);
   font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-weight: 400;
+  min-height: 32px;
+  font-variant-numeric: tabular-nums;
 }
-.studio-page .briefing-glance strong,
-.studio-page .briefing-check strong,
-.studio-page .briefing-slot strong,
-.studio-page .briefing-status {
+.app-shell .clock-field,
+.app-shell .month-field {
+  text-align: center;
+  font-family: var(--font-inter), "Segoe UI", sans-serif;
+}
+.app-shell .clock-field { width: 4.75rem; }
+.app-shell .month-field { width: 6.5rem; }
+.app-shell .briefing-slot,
+.app-shell .briefing-alert { border-bottom-color: var(--line); }
+.app-shell .briefing-glance span,
+.app-shell .briefing-check span,
+.app-shell .briefing-slot > div > span,
+.app-shell .briefing-alert p {
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 400;
+}
+.app-shell .briefing-glance strong,
+.app-shell .briefing-check strong,
+.app-shell .briefing-slot strong,
+.app-shell .briefing-status {
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
-.studio-page .compare-month-grid { gap: 6px; }
+.app-shell .compare-month-grid { gap: 6px; }
+.app-shell .demo-bar { display: none; }
+.login-wrap { background: #f2f3f5; }
+.login-wrap::before,
+.login-tech { display: none; }
 
+@media (max-width: 900px) {
+  .app-shell .container { padding: 12px 12px 40px; }
+  .app-shell .table-wrap,
+  .app-shell .card.table-wrap { overflow-x: auto; }
+  .app-shell table.report {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+  }
+  .app-shell table.report td,
+  .app-shell table.report th { white-space: nowrap; }
+}
 @media (max-width: 720px) {
-  .studio-page.container { padding: 18px 16px 96px; }
-  .studio-page h1.page-title { font-size: 20px; margin-bottom: 16px; }
-  .studio-page .section-title,
-  .studio-page.calm .section-title:first-of-type { margin: 20px 0 10px; font-size: 15px; }
-  .studio-page .card { padding: 14px; }
-  .studio-page .card.table-wrap { padding: 0; }
-  .studio-page .report-tabs {
+  .app-shell h1.page-title { font-size: 16px; }
+  .app-shell .section-title,
+  .app-shell .section-title:first-of-type { margin: 14px 0 8px; font-size: 14px; }
+  .app-shell .report-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
-  .studio-page .report-tabs .chip {
+  .app-shell .report-tabs .chip {
     width: 100%;
-    border-right: 1px solid var(--line-strong);
-    border-bottom: 1px solid var(--line-strong);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
-  .studio-page .report-tabs .chip:nth-child(2n) { border-right: 0; }
-  .studio-page .report-tabs .chip:nth-last-child(-n+2) { border-bottom: 0; }
-  .studio-page .briefing-slot {
+  .app-shell .report-tabs .chip:nth-child(2n) { border-right: 0; }
+  .app-shell .report-tabs .chip:nth-last-child(-n+2) { border-bottom: 0; }
+  .app-shell .briefing-slot {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "name switch" "time time";
   }
-  .studio-page .briefing-slot > div { grid-area: name; }
-  .studio-page .briefing-slot input[type="time"] { grid-area: time; }
-  .studio-page .briefing-slot .briefing-switch { grid-area: switch; justify-self: end; align-self: center; }
+  .app-shell .briefing-slot > div { grid-area: name; }
+  .app-shell .briefing-slot .clock-field { grid-area: time; width: 100%; }
+  .app-shell .briefing-slot .briefing-switch { grid-area: switch; justify-self: end; }
 }

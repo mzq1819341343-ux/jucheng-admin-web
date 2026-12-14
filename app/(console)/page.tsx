@@ -427,7 +427,6 @@ async function OverviewContent({
             {hasAihuishou ? (
               <p className="page-desc ov-source">
                 爱回收 · {monthLabel(selected)}
-                {user.demo ? " · 演示" : ""}
               </p>
             ) : (
               <p className="page-desc ov-source">公司总览</p>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import Link from "next/link";
 import KpiCard, { KpiValue } from "@/components/KpiCard";
+import MonthField from "@/components/MonthField";
 import RealtimePayrollExport from "@/components/RealtimePayrollExport";
 import { money2 } from "@/lib/format";
 import {
@@ -304,20 +305,12 @@ export default function RealtimePayrollCard({
       {monthProp === undefined ? (
         <div className="field salary-month">
           <label htmlFor="realtime-salary-month">月份</label>
-          <input
+          <MonthField
             id="realtime-salary-month"
-            type="month"
             value={month}
-            onChange={(e) => {
-              const next = e.target.value;
-              if (!/^\d{4}-\d{2}$/.test(next) || next === month) {
-                e.target.value = month;
-                return;
-              }
-              if (!confirmDiscard()) {
-                e.target.value = month;
-                return;
-              }
+            onCommit={(next) => {
+              if (!/^\d{4}-\d{2}$/.test(next) || next === month) return;
+              if (!confirmDiscard()) return;
               setOpenKey(null);
               setMonthState(next);
             }}

@@ -105,6 +105,44 @@ async function triggerRun(job: RunJob, mode: "auto" | "retry", retryIndex: numbe
   });
 }
 
+function ClockField({
+  value,
+  disabled,
+  label,
+  onCommit,
+}: {
+  value: string;
+  disabled: boolean;
+  label: string;
+  onCommit: (time: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => {
+    setText(value);
+  }, [value]);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      className="clock-field"
+      aria-label={label}
+      value={text}
+      disabled={disabled}
+      maxLength={5}
+      placeholder="16:00"
+      spellCheck={false}
+      onChange={(event) => {
+        const next = event.target.value.replace(/[^\d:]/g, "").slice(0, 5);
+        setText(next);
+        if (/^([01]\d|2[0-3]):[0-5]\d$/.test(next)) onCommit(next);
+      }}
+      onBlur={() => {
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) setText(value);
+      }}
+    />
+  );
+}
+
 function freshCode(): string {
   const bytes = new Uint8Array(4);
   crypto.getRandomValues(bytes);
@@ -245,20 +283,14 @@ export default function BriefingDesk({ canEdit }: { canEdit: boolean }) {
               <strong>{slot.label}</strong>
               <span>{slot.kind === "month" ? "当月累计" : "当天经营"}</span>
             </div>
-            <input
-              type="time"
-              lang="zh-CN"
-              aria-label={`${slot.label}的时间`}
+            <ClockField
               value={slot.time}
               disabled={!canEdit}
-              onChange={(event) => {
-                const time = event.target.value;
-                if (!/^\d{2}:\d{2}$/.test(time)) return;
-                patch({
-                  ...state,
-                  slots: state.slots.map((item) => item.id === slot.id ? { ...item, time } : item),
-                });
-              }}
+              label={`${slot.label}的时间`}
+              onCommit={(time) => patch({
+                ...state,
+                slots: state.slots.map((item) => item.id === slot.id ? { ...item, time } : item),
+              })}
             />
             <label className="briefing-switch">
               <input
