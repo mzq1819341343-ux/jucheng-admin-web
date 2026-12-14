@@ -131,15 +131,10 @@ function NavBody({ chrome }: { chrome: ConsoleNavChrome }) {
     ...(showAihuishou
       ? [
           { href: "/business/aihuishou/reports", label: "报表" },
-          { href: "/business/aihuishou/compare", label: "多店对比" },
         ]
       : []),
     ...(showBizTools
-      ? [
-          { href: "/business/aihuishou/briefing", label: "经营通报" },
-          { href: "/business/aihuishou/costs", label: "门店成本" },
-          { href: "/business/aihuishou/breakdown", label: "净利构成" },
-        ]
+      ? [{ href: "/business/aihuishou/briefing", label: "经营通报" }]
       : []),
   ];
   const peopleItems = [

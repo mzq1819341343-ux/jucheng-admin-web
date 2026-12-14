@@ -204,7 +204,6 @@ export default function BriefingDesk({ canEdit }: { canEdit: boolean }) {
       {!canEdit ? <p className="page-desc">只有老板能改开关和时间。</p> : null}
       {!ready ? <p className="page-desc">正在读取这台浏览器里的开关。</p> : null}
       <section className="card briefing-glance" aria-label="今天一眼">
-        <p><span>群</span><strong>{glance.group}</strong></p>
         <p><span>今天</span><strong>{glance.today}</strong></p>
         <p><span>失败</span><strong>{glance.failures} 次</strong></p>
         <p><span>下次</span><strong>{nextRun}</strong></p>
@@ -238,7 +237,7 @@ export default function BriefingDesk({ canEdit }: { canEdit: boolean }) {
         ) : null}
       </section>
 
-      <h2 className="section-title">定时通报</h2>
+      <h2 className="section-title">定时与提醒</h2>
       <section className="card briefing-slots">
         {state.slots.map((slot) => (
           <div className="briefing-slot" key={slot.id}>
@@ -275,10 +274,6 @@ export default function BriefingDesk({ canEdit }: { canEdit: boolean }) {
             </label>
           </div>
         ))}
-      </section>
-
-      <h2 className="section-title">有问题才提醒</h2>
-      <section className="card briefing-slots">
         {state.alerts.map((rule) => (
           <div className="briefing-alert" key={rule.id}>
             <div className="briefing-slot">

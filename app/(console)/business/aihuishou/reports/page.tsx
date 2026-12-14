@@ -1,6 +1,9 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { KpiValue } from "@/components/KpiCard";
+import ReportTabs, { resolveReportView } from "@/components/ReportTabs";
+import StoreCompare from "@/components/StoreCompare";
+import StoreCostsPanel from "@/components/StoreCostsPanel";
+import { NetBreakdownSection } from "@/components/NetBreakdown";
 import { SectionSkeleton } from "@/components/PageSkeleton";
 import { getCurrentUser, getMetrics, getStoreMetrics, canSeeSensitive, getStoreCosts, getExpenseOperatingInput, storeCostsTotalForMonth, describeMonthCosts, getSiteTargets, getStores, realMode, type SiteTargetMetric } from "@/lib/data";
 import { TARGET_METRIC_LABEL, buildTargetReviewRows } from "@/lib/targets";
@@ -9,19 +12,11 @@ import TargetReviewExport from "@/components/TargetReviewExport";
 import { buildOperatingMetrics, coverageRange } from "@/lib/operating";
 import { money, money2, int, pct } from "@/lib/format";
 import {
-  assembleStoreYear,
-  compareUnavailableText,
   compareYears,
   dailyMonthHasSales,
-  formatCompareSales,
   formatCompletePhrase,
-  formatDailyMonthPhrase,
   formatMonthSpan,
   monthsNeedingDailyRead,
-  monthsOfYear,
-  sumCompareCosts,
-  sumCompareSales,
-  type CompareCell,
 } from "@/lib/compare-months";
 import { dailyNamesFromReads, loadGapDaily } from "@/lib/compare-load";
 import { readDailySalesForOwner, readDailyYearsForOwner } from "@/lib/daily-person-store-sales";
@@ -37,7 +32,7 @@ export const dynamic = "force-dynamic";
 export default function AihuishouReportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; year?: string }>;
+  searchParams: Promise<{ month?: string; year?: string; view?: string }>;
 }) {
   return (
     <main className="container">
@@ -52,9 +47,21 @@ export default function AihuishouReportPage({
 async function ReportsBody({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; year?: string }>;
+  searchParams: Promise<{ month?: string; year?: string; view?: string }>;
 }) {
+  const params = await searchParams;
   const user = await getCurrentUser();
+  const view = resolveReportView(params.view, user.role);
+  if (view === "compare" || view === "costs" || view === "breakdown") {
+    return (
+      <>
+        <ReportTabs view={view} role={user.role} />
+        {view === "compare" ? <StoreCompare month={params.month} year={params.year} /> : null}
+        {view === "costs" ? <StoreCostsPanel /> : null}
+        {view === "breakdown" ? <NetBreakdownSection /> : null}
+      </>
+    );
+  }
   const sensitive = canSeeSensitive(user.role);
   // 指令133 A2 瀑布：六路取数互相独立（只依赖 user / sensitive），由串行 6 层改 Promise.all 一层；
   // 取数条件与角色口径逐条不变（非敏感角色仍走空数组占位，不发查询）。
@@ -123,26 +130,12 @@ async function ReportsBody({
   const compareDailyMonths = compareGaps.filter((month) =>
     dailyMonthHasSales(compareDaily[month], compareStores.map((store) => store.name)),
   );
-  const params = await searchParams;
   const focusMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : null;
   const selectedYear = params.year && compareYearsInData.includes(params.year)
     ? params.year
     : focusMonth && compareYearsInData.includes(focusMonth.slice(0, 4))
       ? focusMonth.slice(0, 4)
       : compareYearsInData[compareYearsInData.length - 1] ?? calendarYear;
-  const compareMonths = monthsOfYear(selectedYear);
-  const compareBoards = compareStores.map((store) => ({
-    store,
-    cells: assembleStoreYear({
-      scope: store.id,
-      storeName: store.name,
-      metrics: storeMetrics.rows.filter((row) => row.scope === store.id),
-      storeCosts: costs,
-      year: selectedYear,
-      daily: compareDaily,
-    }),
-  }));
-  const compareUnavailable = compareUnavailableText(user);
   // 目标达成复盘仍只读 site_targets（全站月目标）。总览人×店×月目标在
   // monthly_sales_targets，不从这张表回写，也不再把两处说成同一份数据。
   // 实际走经营核算口径：分润/单量取两店合计月度汇总，公司口径净利仅完整
@@ -176,6 +169,7 @@ async function ReportsBody({
 
   return (
     <>
+        <ReportTabs view="report" role={user.role} />
         <h2 className="section-title">按月汇总（公司合计，{metricSpan}）</h2>
         <div className="card table-wrap">
           <table className="report">
@@ -289,68 +283,6 @@ async function ReportsBody({
           </>
         ) : null}
 
-        {compareYearsInData.length > 1 ? (
-          <div className="compare-filter" role="navigation" aria-label="年份">
-            <span className="compare-filter-label">年份</span>
-            {compareYearsInData.map((year) => (
-              <Link
-                key={year}
-                href={focusMonth && focusMonth.startsWith(year) ? `/business/aihuishou/reports?month=${focusMonth}` : `/business/aihuishou/reports?year=${year}`}
-                className={`chip${year === selectedYear ? " chip-active" : ""}`}
-                aria-current={year === selectedYear ? "page" : undefined}
-              >
-                {year}
-              </Link>
-            ))}
-          </div>
-        ) : null}
-        <h2 className="section-title">多店对比</h2>
-        <div className="card table-wrap">
-          <table className="report">
-            <thead>
-              <tr>
-                <th rowSpan={2}>月份</th>
-                {compareBoards.map((board) => (
-                  <th key={board.store.id} colSpan={sensitive ? 4 : 1}>
-                    {board.store.name}
-                  </th>
-                ))}
-              </tr>
-              <tr>
-                {compareBoards.map((board) => (
-                  <ReportStoreHead key={board.store.id} sensitive={sensitive} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {compareMonths.map((month) => (
-                <tr key={month} id={`m-${month}`} className={month === focusMonth ? "row-selected" : undefined}>
-                  <td>{month}</td>
-                  {compareBoards.map((board) => (
-                    <ReportStoreCells
-                      key={board.store.id}
-                      cell={board.cells.find((item) => item.month === month)}
-                      sensitive={sensitive}
-                      unavailable={compareUnavailable}
-                    />
-                  ))}
-                </tr>
-              ))}
-              <tr className="total">
-                <td>合计</td>
-                {compareBoards.map((board) => (
-                  <ReportTotalCells
-                    key={board.store.id}
-                    salesTotal={sumCompareSales(board.cells.map((cell) => cell.sales))}
-                    costTotal={sumCompareCosts(board.cells)}
-                    sensitive={sensitive}
-                  />
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
         {sensitive && sepNetAdjusted !== null ? (
           <>
             <h2 className="section-title">最新完整口径汇总（{completeMonth}）</h2>
@@ -448,77 +380,6 @@ async function ReportsBody({
             </tbody>
           </table>
         </div>
-    </>
-  );
-}
-
-function ReportStoreHead({ sensitive }: { sensitive: boolean }) {
-  return (
-    <>
-      <th>分润 / 回收（元）</th>
-      {sensitive ? (
-        <>
-          <th>门店成本（元）</th>
-          <th>净利暂定·扣成本后（元）</th>
-          <th>利润率（分润）</th>
-        </>
-      ) : null}
-    </>
-  );
-}
-
-function ReportStoreCells({
-  cell,
-  sensitive,
-  unavailable,
-}: {
-  cell: CompareCell | undefined;
-  sensitive: boolean;
-  unavailable: string;
-}) {
-  const sales = cell ? formatCompareSales(cell.sales, "table", unavailable).text : "—";
-  return (
-    <>
-      <td><Faint text={sales} /></td>
-      {sensitive ? (
-        <>
-          <td><Faint text={cell?.storeCosts == null ? "—" : money2(cell.storeCosts)} /></td>
-          <td><Faint text={cell?.netAfterCosts == null ? "—" : money2(cell.netAfterCosts)} /></td>
-          <td><Faint text={cell?.profitMargin == null ? "—" : pct(cell.profitMargin)} /></td>
-        </>
-      ) : null}
-    </>
-  );
-}
-
-function Faint({ text }: { text: string }) {
-  const faint = text === "—" || text === "暂无";
-  return <span className={faint ? "compare-faint" : undefined}>{text}</span>;
-}
-
-function ReportTotalCells({
-  salesTotal,
-  costTotal,
-  sensitive,
-}: {
-  salesTotal: { profit: number | null; recycle: number | null };
-  costTotal: number;
-  sensitive: boolean;
-}) {
-  const lines = [
-    salesTotal.profit != null ? `分润 ${money2(salesTotal.profit)}` : null,
-    salesTotal.recycle != null ? `回收 ${money2(salesTotal.recycle)}` : null,
-  ].filter((line): line is string => line != null);
-  return (
-    <>
-      <td>{lines.length === 0 ? <Faint text="—" /> : lines.map((line) => <span key={line} className="compare-total-split">{line}</span>)}</td>
-      {sensitive ? (
-        <>
-          <td>{money2(costTotal)}</td>
-          <td><Faint text="—" /></td>
-          <td><Faint text="—" /></td>
-        </>
-      ) : null}
     </>
   );
 }
