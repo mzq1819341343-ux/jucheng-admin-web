@@ -21,13 +21,16 @@ export default function MemberRoleSelect({
   role,
   demo,
   self,
+  onSaved,
 }: {
   userId: string;
   role: Role;
   demo: boolean;
   self: boolean;
+  onSaved: (next: Role) => void;
 }) {
-  const [current, setCurrent] = useState<Role>(role);
+  const [pendingRole, setPendingRole] = useState<Role | null>(null);
+  const current = pendingRole ?? role;
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,23 +43,28 @@ export default function MemberRoleSelect({
     if (next === current || self || busy) return;
     if (!window.confirm(`确定把角色改为${ROLE_LABEL[next]}？`)) return;
     if (demo || !isSupabaseConfigured()) {
-      setCurrent(next);
+      onSaved(next);
       note("演示：只在本页显示，未保存");
       return;
     }
-    const prev = current;
-    setCurrent(next);
+    setPendingRole(next);
     setBusy(true);
     setMsg(null);
-    const supabase = await createBrowserSupabase();
-    const { data, error } = await supabase.from("profiles").update({ role: next }).eq("id", userId).select("id");
-    if (error || !data || data.length < 1) {
-      setCurrent(prev);
-      note(error ? "没有保存" : "没有改到这一行，请确认你是老板");
-    } else {
-      note("角色已保存");
+    try {
+      const supabase = await createBrowserSupabase();
+      const { data, error } = await supabase.from("profiles").update({ role: next }).eq("id", userId).select("id");
+      if (error || !data?.length) {
+        note("角色未保存，请核对权限后重试");
+      } else {
+        onSaved(next);
+        note("角色已保存");
+      }
+    } catch {
+      note("保存失败，请检查网络后重试");
+    } finally {
+      setPendingRole(null);
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   if (self) {
@@ -78,7 +86,7 @@ export default function MemberRoleSelect({
           </option>
         ))}
       </select>
-      {msg ? <div className="access-msg">{msg}</div> : null}
+      {msg ? <div className="access-msg" role="status">{msg}</div> : null}
     </div>
   );
 }

@@ -381,6 +381,39 @@ function mergeMistakeCents(rows: readonly MistakeTotalInput[]): Map<string, numb
   return centsByName;
 }
 
+/** 演示老板看到的样例草案。应发和扣后仍走同一套加法，不另写口径。 */
+export function demoRealtimeSalary(month: string): RealtimeSalaryResponse {
+  return buildRealtimeSalary(
+    month,
+    [
+      {
+        person_name: "示例甲",
+        base_amount: 2000,
+        door_amount: 860,
+        online_amount: 240,
+        store_amount: 120,
+        accessories_amount: 80,
+        subsidy_amount: 0,
+        bonus_amount: 0,
+        caliber: "样例",
+      },
+      {
+        person_name: "示例乙",
+        base_amount: 2000,
+        door_amount: 420,
+        online_amount: 160,
+        store_amount: 0,
+        accessories_amount: 60,
+        subsidy_amount: 0,
+        bonus_amount: 100,
+        caliber: "样例",
+      },
+    ],
+    [{ person_name: "示例甲", mistake_total: 50 }],
+    { handFill: true },
+  );
+}
+
 export function buildRealtimeSalary(
   month: string,
   rows: readonly SalaryRealtimeDraftRow[],

@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./globals-extra.css";
+import "./console.css";
+import "./overview.css";
+import "./operations-ui.css";
+import "./briefing-ui.css";
+import "./payroll-ui.css";
 import HashAuthForwarder from "@/components/HashAuthForwarder";
 import { BRAND_SLOGAN } from "@/lib/brand";
 

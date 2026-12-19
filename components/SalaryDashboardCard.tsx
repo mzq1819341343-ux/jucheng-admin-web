@@ -1,152 +1,102 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import KpiCard from "@/components/KpiCard";
+import { useConsoleSession } from "@/components/ConsoleSession";
+import { readSalaryPreview } from "@/components/SalaryPreview";
 import { money2 } from "@/lib/format";
 import { dashboardHeadcount } from "@/lib/salary-dashboard";
-import {
-  isYearMonth,
-  shownAfterDeduction,
-  type RealtimeSalaryResponse,
-} from "@/lib/salary-realtime";
+import { SALARY_REALTIME_REFRESH_EVENT } from "@/lib/salary-realtime-refresh";
+import { shownAfterDeduction, type RealtimeSalaryResponse } from "@/lib/salary-realtime";
 
-/**
- * 工资页汇总指标。只读 GET /api/salary/realtime。
- * 不写 salary_realtime_draft，不下发抓取。按人草案由同页另一块展示。
- */
+type Snapshot = {
+  phase: "loading" | "ready" | "error";
+  payload: RealtimeSalaryResponse | null;
+  message: string;
+};
+type SalaryState = Snapshot & {
+  demo: boolean;
+  refresh: () => Promise<void>;
+};
 
-type Phase = "loading" | "ready" | "error";
+const SalaryContext = createContext<SalaryState | null>(null);
+const loading: Snapshot = { phase: "loading", payload: null, message: "" };
 
-function messageFor(status: number): string {
-  if (status === 401) return "未登录，无法读取实时工资草案";
-  if (status === 403) return "当前角色无权查看实时工资草案";
-  return "实时工资草案读取失败";
+export function useSalaryData() {
+  const data = useContext(SalaryContext);
+  if (!data) throw new Error("缺少工资数据");
+  return data;
 }
 
-export default function SalaryDashboardCard({
-  month: monthProp,
-  metricsOnly = false,
-}: {
-  month?: string;
-  /** 主视线只留四张合计。按人表不在这块重复。 */
-  metricsOnly?: boolean;
-}) {
-  const [monthState, setMonthState] = useState(monthProp ?? "");
-  const month = monthProp ?? monthState;
-  const monthRef = useRef(month);
-  monthRef.current = month;
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [message, setMessage] = useState("");
-  const [payload, setPayload] = useState<RealtimeSalaryResponse | null>(null);
-
-  const loadSalary = useCallback(async (targetMonth: string, signal: AbortSignal) => {
-    if (!isYearMonth(targetMonth)) {
-      setPhase("error");
-      setMessage("请选择月份");
-      setPayload(null);
-      return;
-    }
+/** 合计、个人明细、导出共用同一份只读快照，切换月份时由父级 key 重建。 */
+export function SalaryData({ month, children }: { month: string; children: ReactNode }) {
+  const session = useConsoleSession();
+  const demo = session?.demo;
+  const [state, setState] = useState<Snapshot>(loading);
+  const pending = useRef<AbortController | null>(null);
+  const refresh = useCallback(async () => {
+    if (demo === undefined) return;
+    pending.current?.abort();
+    const ctrl = new AbortController();
+    pending.current = ctrl;
+    const { signal } = ctrl;
+    const fail = (message: string, clear = false) => {
+      if (signal.aborted) return;
+      setState(prev => prev.payload && !clear
+        ? { ...prev, message: "刷新失败，当前显示的是上次读取的草案。" }
+        : { phase: "error", payload: null, message });
+    };
     try {
-      const res = await fetch(`/api/salary/realtime?month=${encodeURIComponent(targetMonth)}`, {
+      if (demo) {
+        setState({ phase: "ready", message: "", payload: readSalaryPreview(month) });
+        return;
+      }
+      const res = await fetch(`/api/salary/realtime?month=${encodeURIComponent(month)}`, {
         cache: "no-store",
         signal,
       });
-      if (signal.aborted || monthRef.current !== targetMonth) return;
-      if (!res.ok) {
-        setPhase("error");
-        setMessage(messageFor(res.status));
-        setPayload(null);
-        return;
-      }
-      const body = (await res.json()) as RealtimeSalaryResponse;
-      if (signal.aborted || monthRef.current !== targetMonth) return;
-      if (!body || !Array.isArray(body.people) || !body.totals) {
-        setPhase("error");
-        setMessage("实时工资草案读取失败");
-        setPayload(null);
-        return;
-      }
-      setPayload(body);
-      setPhase("ready");
-    } catch {
+      if (res.status === 401) return fail("登录已失效，请重新登录", true);
+      if (res.status === 403) return fail("当前角色无权查看实时工资草案", true);
+      const body = await res.json();
       if (signal.aborted) return;
-      setPhase("error");
-      setMessage("实时工资草案读取失败");
-      setPayload(null);
+      if (body?.error === "mistake totals unavailable") return fail("失误扣款合计暂不可用");
+      if (!res.ok || body?.month !== month || !Array.isArray(body?.people) || !body?.totals) {
+        return fail("工资草案读取失败");
+      }
+      setState({ phase: "ready", message: "", payload: body });
+    } catch {
+      fail("工资草案读取失败");
     }
-  }, []);
+  }, [month, demo]);
 
   useEffect(() => {
-    const ctrl = new AbortController();
-    setPhase("loading");
-    setMessage("");
-    setPayload(null);
-    void loadSalary(month, ctrl.signal);
-    return () => ctrl.abort();
-  }, [month, loadSalary]);
-
-  const people = payload?.people ?? [];
-  const empty = phase === "ready" && people.length === 0;
-  const showPeople = phase === "ready" && payload !== null && people.length > 0;
-  const headcount = dashboardHeadcount(people);
-  const afterTotal = payload
-    ? shownAfterDeduction({
-        gross: payload.totals.gross,
-        mistake_total: payload.totals.mistake_total,
-        after_deduction: payload.totals.after_deduction,
-      })
-    : 0;
+    void refresh();
+    window.addEventListener(SALARY_REALTIME_REFRESH_EVENT, refresh);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener(SALARY_REALTIME_REFRESH_EVENT, refresh);
+    };
+  }, [refresh]);
 
   return (
-    <div aria-label="汇总" aria-busy={phase === "loading"}>
-      {metricsOnly ? null : (
-        <div className="field salary-month">
-          <label htmlFor="salary-dashboard-month">月份</label>
-          <input
-            id="salary-dashboard-month"
-            type="month"
-            value={month}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (!isYearMonth(next)) {
-                event.target.value = month;
-                return;
-              }
-              setMonthState(next);
-            }}
-          />
-        </div>
-      )}
+    <SalaryContext.Provider value={{ ...state, refresh, demo: !!demo }}>
+      {children}
+    </SalaryContext.Provider>
+  );
+}
 
-      {phase === "loading" ? <div className="skel skel-block" aria-hidden="true" /> : null}
-
-      {phase === "error" ? (
-        <div className="card">
-          <p className="empty" role="alert">
-            {message}
-          </p>
-        </div>
-      ) : null}
-
-      {empty ? (
-        <div className="card">
-          <p className="empty">暂无数据</p>
-        </div>
-      ) : null}
-
-      {showPeople && payload ? (
-        <div className="kpi-row salary-metrics">
-          <KpiCard label="应发合计" value={money2(payload.totals.gross)} unit="元" />
-          <KpiCard label="计薪人数" value={String(headcount)} unit="人" />
-          <KpiCard label="失误合计" value={money2(payload.totals.mistake_total ?? 0)} unit="元" />
-          <KpiCard
-            label="扣后合计"
-            value={money2(afterTotal)}
-            unit="元"
-            tone={afterTotal < 0 ? "negative" : "default"}
-          />
-        </div>
-      ) : null}
+export default function SalaryDashboardCard({ month, metricsOnly }: { month: string; metricsOnly: boolean }) {
+  const { phase, payload } = useSalaryData();
+  if (phase === "loading") return <div className="skel skel-block" aria-hidden="true" />;
+  if (!payload || payload.people.length === 0) return null;
+  const { totals, people } = payload;
+  const afterTotal = shownAfterDeduction(totals);
+  return (
+    <div aria-label={`${month} 工资汇总`} className={metricsOnly ? "kpi-row salary-metrics" : "kpi-row"}>
+      <KpiCard label="应发合计" value={money2(totals.gross)} unit="元" />
+      <KpiCard label="失误扣款" value={money2(totals.mistake_total ?? 0)} unit="元" />
+      <KpiCard label="扣后合计" value={money2(afterTotal)} unit="元" tone={afterTotal < 0 ? "negative" : "positive"} />
+      <KpiCard label="计薪人数" value={String(dashboardHeadcount(people))} unit="人" />
     </div>
   );
 }

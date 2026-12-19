@@ -50,10 +50,10 @@ export default function RealtimePayrollExport({
     <div className="salary-actions">
       <div className="salary-actions-row">
         <button type="button" className="btn btn-ghost" disabled={disabled} onClick={exportCsv}>
-          导出按人表 CSV
+          导出 CSV
         </button>
         <button type="button" className="btn btn-ghost" disabled={disabled} onClick={exportExcel}>
-          导出按人表 Excel
+          导出 Excel
         </button>
       </div>
     </div>

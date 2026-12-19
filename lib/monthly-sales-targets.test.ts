@@ -164,7 +164,8 @@ describe("monthly sales targets", () => {
 describe("overview does not draw a daily curve", () => {
   const page = readFileSync(new URL("../app/(console)/page.tsx", import.meta.url), "utf8");
   const form = readFileSync(new URL("../components/PersonStoreTargetForm.tsx", import.meta.url), "utf8");
-  const help = readFileSync(new URL("../app/(console)/help/page.tsx", import.meta.url), "utf8");
+  const help = readFileSync(new URL("../app/(console)/help/page.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../components/HelpTopics.tsx", import.meta.url), "utf8");
   const reports = readFileSync(new URL("../app/(console)/business/aihuishou/reports/page.tsx", import.meta.url), "utf8");
 
   it("reads daily sales from the owner route and does not embed the disk dump", () => {

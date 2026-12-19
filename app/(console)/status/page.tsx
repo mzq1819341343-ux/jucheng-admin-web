@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import StatusReload from "@/components/StatusReload";
 import {
   getCurrentUser,
   getFetchLogs,
@@ -39,7 +39,7 @@ const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
   success: { text: "成功", cls: "tag tag-ok" },
   pending: { text: "待启用", cls: "tag tag-pending" },
   need_user_login: { text: "待登录", cls: "tag tag-pending" },
-  failed: { text: "失败", cls: "tag" },
+  failed: { text: "失败", cls: "tag tag-stale" },
   skipped: { text: "跳过", cls: "tag" },
   queued: { text: "排队", cls: "tag tag-pending" },
   running: { text: "进行中", cls: "tag tag-pending" },
@@ -54,17 +54,14 @@ export default async function StatusPage() {
   const freshnessPromise = getConfigFreshness(user);
   const detailPromise = user.role === "owner" ? getSalaryDetailImport(user) : Promise.resolve([]);
   const bizPromise = getMyBusinesses(user);
-  const { logs, fromDb } = await getFetchLogs();
+  const { logs, fromDb } = sensitive ? await getFetchLogs() : { logs: [], fromDb: false };
   const freshness = await freshnessPromise;
   const detailRows = await detailPromise;
   await bizPromise;
-  // 指令74 A4 督工裁定（方向①）：真实模式下库里无抓取记录
-  // （!fromDb 且非演示）时，记录节显式呈空态，与同页刷新标记的
-  // 「暂无抓取记录」口径一致，不再渲染 FALLBACK 两行兜底；
-  // 演示模式与 fromDb 为真时仍按 logs 原样渲染，不误伤。
-  const fetchLogsEmpty = !fromDb && !user.demo;
-  const refreshMarker = await getFetchRefreshMarker(user, { logs, fromDb });
-  const canReadRuns = user.role === "owner" || user.role === "partner";
+  const visibleLogs = (fromDb || user.demo) ? logs.filter(log => !isRetiredBaseline(log)) : [];
+  const autoLogs = visibleLogs.filter(log => log.source === "aihuishou_auto_fetch");
+  const refreshMarker = await getFetchRefreshMarker(user, { logs: autoLogs, fromDb });
+  const canReadRuns = sensitive;
   const ownerLive = user.role === "owner" && realMode(user);
   const [metricsRes, dailyDay, dailyWrite, fetchRuns] = await Promise.all([
     getMetrics("combined", user.role),
@@ -78,29 +75,21 @@ export default async function StatusPage() {
       : Promise.resolve(null),
   ]);
   const liveMetrics = metricsRes.fromDb || user.demo;
-  const metricMonths = liveMetrics ? metricsRes.rows.map((row) => row.month) : [];
+  const metricMonths = liveMetrics ? metricsRes.rows.map(row => row.month).sort() : [];
   const latestMetric = metricMonths.length > 0 ? metricMonths[metricMonths.length - 1] : null;
   const wageMonths = liveMetrics
-    ? metricsRes.rows.filter((row) => row.wage_cost != null).map((row) => row.month)
+    ? metricsRes.rows.filter((row) => row.wage_cost != null).map(row => row.month).sort()
     : [];
   const latestWage = wageMonths.length > 0 ? wageMonths[wageMonths.length - 1] : null;
   const metricSpan = formatMonthSpan(metricMonths);
-  const dailyDayText = !ownerLive
-    ? user.demo
-      ? "演示模式不读按日表"
-      : user.role === "owner"
-        ? "暂时读不到"
-        : "仅老板可看"
-    : !dailyDay || !dailyDay.ok
-      ? "暂时读不到"
-      : dailyDay.day ?? "暂无按日记录";
+  const dailyDayText = user.demo ? "演示环境无按日记录" : !dailyDay?.ok ? "暂时读不到" : dailyDay.day ? "最近写入时间未知" : "暂无按日记录";
   const dailyWriteText = ownerLive && dailyWrite && dailyWrite.ok ? dailyWrite.writtenAt : null;
   const fetchView = fetchRuns && fetchRuns.ok ? fetchRuns.view : null;
   const needsReauth = refreshMarker.needLogin || fetchView?.needsReauth === true;
-  const successLog = logs.find((log) => log.status === "success");
+  const successLog = autoLogs.find((log) => log.status === "success");
   const staleDays = user.demo || !fromDb ? null : stalenessDays(successLog ? String(successLog.created_at) : null);
   const fetchStatusText = user.demo
-    ? "演示数据"
+    ? "演示环境未执行抓取"
     : !canReadRuns
       ? "当前角色不查看抓取"
       : !fetchRuns || !fetchRuns.ok
@@ -112,241 +101,149 @@ export default async function StatusPage() {
     if (!v) return null;
     return formatBeijingMinute(v) ?? (!v.includes("T") ? v.slice(0, 16) : null);
   };
-  const configUpdated =
-    [fmtTime(freshness.salaryRules), fmtTime(freshness.storeCosts)]
-      .filter((v): v is string => !!v)
-      .sort()
-      .pop() ?? null;
+  const salaryUpdated = fmtTime(freshness.salaryRules);
+  const costUpdated = fmtTime(freshness.storeCosts);
 
-  // 指令51：工资 0.01 校验从首页移到状态页——按 salary_detail_import 与月度汇总
-  // 的实际对账结果生成（明细仅老板可读；差额月份逐个列出，不写死任何数字）。
-  // 指令58 A3 裁定：对账行仅老板渲染；合伙人 / 店员整行不渲染（不挂「仅老板可见」占位）。
-  let wageRecon: { tag: ReactNode; desc: string } | null = null;
-  if (user.role !== "owner") {
-    wageRecon = null;
-  } else if (freshness.demo) {
-    wageRecon = { tag: <span className="tag tag-pending">演示数据</span>, desc: "演示模式不做实际对账。" };
-  } else {
-    if (detailRows.length === 0) {
-      wageRecon = {
-        tag: <span className="tag tag-pending">明细未导入</span>,
-        desc: "工资实表明细尚未导入，暂无对账结果；年回报工资项按月度汇总。",
-      };
+  const history = visibleLogs.map(log => ({
+    ...log, when: fmtTime(log.created_at),
+    label: STATUS_LABEL[log.status] ?? { text: "未知", cls: "tag" },
+  }));
+  const sources: { name: string; state: string; detail: string; tone?: string }[] = [
+    {
+      name: "月度经营数据",
+      state: latestMetric ? `截至 ${latestMetric}` : "暂无数据",
+      detail: latestMetric ? `覆盖 ${metricSpan}，共 ${metricMonths.length} 个月。` : "尚未取得月度经营汇总。",
+      tone: latestMetric ? "ok" : "pending",
+    },
+  ];
+
+  if (sensitive) {
+    const taskState = fetchView?.latestStatus ?? autoLogs[0]?.status;
+    const taskLabel = taskState ? STATUS_LABEL[taskState] : null;
+    sources.push({
+      name: "自动抓取",
+      state: user.demo ? "演示环境" : needsReauth ? "待重新登录" : taskLabel?.text ?? "暂无记录",
+      detail: [fetchStatusText, refreshMarker.lastSuccessAt && `最近成功于 ${refreshMarker.lastSuccessAt}`].filter(Boolean).join("。"),
+      tone: !user.demo && !needsReauth && taskState === "success" ? "ok" : taskState === "failed" ? "error" : "pending",
+    }, {
+      name: "工资人效汇总",
+      state: latestWage ? `截至 ${latestWage}` : "暂缺",
+      detail: "按月汇总工资成本、工资占比和人均表现。",
+      tone: latestWage ? "ok" : "pending",
+    });
+  }
+  if (user.role === "owner") {
+    const name = "工资明细对账";
+    if (freshness.demo || user.demo) {
+      sources.push({ name, state: "演示环境", detail: "未执行实际工资对账。" });
+    } else if (!detailRows.length) {
+      sources.push({ name, state: "未导入", detail: "导入工资明细后，逐月核对工资汇总。", tone: "pending" });
     } else {
-      const { rows: combined } = await getMetrics("combined", user.role);
-      const wageMap = new Map(combined.map((r) => [r.month, r.wage_cost ?? null]));
-      const byMonth = salaryDetailByMonth(detailRows);
-      let totalDiff = 0;
-      const diffMonths: string[] = [];
-      for (const [m, v] of Object.entries(byMonth)) {
-        const w = wageMap.get(m);
-        if (w === null || w === undefined) continue;
-        const d = Math.round((v - w) * 100) / 100;
-        totalDiff = Math.round((totalDiff + d) * 100) / 100;
-        if (d !== 0) diffMonths.push(m);
+      // 每个月都要有真实汇总且分毫不差，不能让两个月的正负差额互相抵消。
+      const wages = new Map(metricsRes.fromDb ? metricsRes.rows.map(r => [r.month, r.wage_cost]) : []);
+      const details = Object.entries(salaryDetailByMonth(detailRows));
+      const differences: string[] = [];
+      const missing: string[] = [];
+      for (const [month, total] of details) {
+        const wage = wages.get(month);
+        if (wage == null) {
+          missing.push(month);
+        } else {
+          const diff = Math.round(total * 100) - Math.round(wage * 100);
+          if (diff !== 0) differences.push(`${month} 差额 ${money2(diff / 100)} 元`);
+        }
       }
-      const monthCount = Object.keys(byMonth).length;
-      wageRecon =
-        totalDiff === 0
-          ? {
-              tag: <span className="tag tag-ok">已对平</span>,
-              desc: `实表明细覆盖 ${monthCount} 个月，与月度工资汇总逐月对账，差额 0.00 元。`,
-            }
-          : {
-              tag: <span className="tag tag-pending">有差额</span>,
-              desc: `实表明细覆盖 ${monthCount} 个月，与月度工资汇总差额 ${money2(totalDiff)} 元（差异月份：${diffMonths.join("、") || "—"}）；明细逐行与差额来源见「工资」页对账表。`,
-            };
+      const matched = details.length - missing.length - differences.length;
+      sources.push({
+        name,
+        state: differences.length ? "有差额" : missing.length ? "待核对" : "已对平",
+        tone: differences.length ? "error" : missing.length ? "pending" : "ok",
+        detail: [
+          `明细覆盖 ${details.length} 个月，已对平 ${matched} 个月。`,
+          differences.length ? differences.join("、") + "。" : "",
+          missing.length ? `缺少月度汇总：${missing.join("、")}。` : "",
+        ].join(""),
+      });
     }
   }
-
+  if (sensitive) {
+    for (const [name, time] of [["工资规则", salaryUpdated], ["门店成本", costUpdated]] as const) {
+      sources.push({
+        name,
+        state: freshness.demo ? "演示环境" : time ? "已录入" : "暂未取得",
+        detail: time ? `最近更新于 ${time}` : "由老板手动维护。",
+        tone: time ? "ok" : undefined,
+      });
+    }
+  }
   return (
-    <>
-      <main className="container status-page">
+    <main className="container ops-page status-page">
+      <div className="ops-heading">
         <h1 className="page-title">数据刷新状态</h1>
+        <StatusReload />
+      </div>
+      {user.demo && <p className="ops-note">本页使用演示数据，刷新仅重新读取示例。所有时间均为北京时间。</p>}
+      {!user.demo && <p className="ops-note">所有时间均为北京时间。刷新页面只读取状态，不会发起抓取。</p>}
+      {sensitive && needsReauth && (
+        <p className="ops-warning">请老板重新登录爱回收后台。{fetchView?.detail || ""}</p>
+      )}
+      {sensitive && staleDays != null && (
+        <p className="ops-warning">距离上次有记录的成功抓取已过 {staleDays} 天。请检查最近的任务状态和业务数据日期。</p>
+      )}
 
-        {sensitive && needsReauth ? (
-          <div className="notice">
-            抓取登录需要重新认证。请老板本人登录爱回收后台后再抓取，不要把密码发到聊天里。
-            {fetchView?.detail ? ` 最近失败说明：${fetchView.detail}` : ""}
+      <section className="ops-panel ops-freshness" aria-label="数据覆盖">
+        <div>
+          <span>最新经营月份</span>
+          <strong>{latestMetric || "暂无"}</strong>
+          <p className="ops-note">{metricMonths.length ? `共覆盖 ${metricMonths.length} 个月` : "待更新"}</p>
+        </div>
+        {user.role === "owner" && (
+          <div>
+            <span>按日实绩</span>
+            <strong>{dailyDay?.ok && dailyDay.day ? dailyDay.day : "—"}</strong>
+            <p className="ops-note">{dailyWriteText ? `最近写入 ${dailyWriteText}` : dailyDayText}</p>
           </div>
-        ) : null}
-
-        <h2 className="section-title">数据覆盖</h2>
-        <div className="card table-wrap">
-          <table className="report">
-            <tbody>
-              <tr>
-                <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>月度汇总</td>
-                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  {latestMetric ? (
-                    <>
-                      <span className="tag tag-ok">最新 {latestMetric}</span> 覆盖 {metricSpan}
-                      {user.demo ? "（演示数据）" : ""}
-                    </>
-                  ) : (
-                    <span className="tag tag-pending">数据库暂无月度汇总</span>
-                  )}
-                </td>
-              </tr>
-              <tr>
-                <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>按日实绩</td>
-                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  最新日期 {dailyDayText}
-                  {dailyWriteText ? ` · 最后写入 ${dailyWriteText}` : ""}
-                </td>
-              </tr>
-              <tr>
-                <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>抓取任务</td>
-                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  {needsReauth ? <span className="tag tag-pending">待重新登录</span> : null} {fetchStatusText}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h2 className="section-title">数据源</h2>
-        <div className="card table-wrap">
-          <table className="report">
-            <thead>
-              <tr>
-                <th>数据源</th>
-                <th>最近状态</th>
-                <th>刷新方式</th>
-                <th style={{ textAlign: "left" }}>说明</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>爱回收经营汇总</td>
-                <td>
-                  {latestMetric ? (
-                    <span className="tag tag-ok">已更新至 {latestMetric}</span>
-                  ) : (
-                    <span className="tag tag-pending">暂无</span>
-                  )}
-                </td>
-                <td>{metricsRes.fromDb ? "数据库" : user.demo ? "演示数据" : "未读到库"}</td>
-                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  {latestMetric ? `覆盖 ${metricSpan}` : "暂无月份"}
-                </td>
-              </tr>
-              <tr>
-                <td>爱回收自动抓取</td>
-                <td>
-                  {needsReauth ? (
-                    <span className="tag tag-pending">待重新登录</span>
-                  ) : staleDays != null ? (
-                    <span className="tag tag-stale">已停摆 {staleDays} 天</span>
-                  ) : fetchView && fetchView.latestStatus ? (
-                    <span className={STATUS_LABEL[fetchView.latestStatus]?.cls ?? "tag"}>
-                      {STATUS_LABEL[fetchView.latestStatus]?.text ?? "未知"}
-                    </span>
-                  ) : (
-                    <span className="tag tag-pending">{refreshMarker.hasLogs ? "见下方记录" : "暂无记录"}</span>
-                  )}
-                </td>
-                <td>自动抓取</td>
-                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  {staleDays != null ? `已停摆 ${staleDays} 天。` : ""}
-                  {needsReauth ? "需要重新登录后再抓。" : fetchStatusText}
-                </td>
-              </tr>
-              <tr>
-                <td>工资人效汇总</td>
-                <td>
-                  {latestWage ? (
-                    <span className="tag tag-ok">已更新至 {latestWage}</span>
-                  ) : (
-                    <span className="tag tag-pending">暂无工资汇总</span>
-                  )}
-                </td>
-                <td>手动导入（仅汇总）</td>
-                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  只存按月汇总（工资成本、占比、人均），工资原表与个人明细不进本站、不进仓库。
-                </td>
-              </tr>
-              {wageRecon ? (
-                <tr>
-                  <td>工资明细对账（实表 vs 月度汇总）</td>
-                  <td>{wageRecon.tag}</td>
-                  <td>导入后自动对账</td>
-                  <td style={{ textAlign: "left", whiteSpace: "normal" }}>{wageRecon.desc}</td>
-                </tr>
-              ) : null}
-              <tr>
-                <td>工资体系 / 门店成本配置</td>
-                <td>
-                  {freshness.demo ? (
-                    <span className="tag tag-pending">演示数据</span>
-                  ) : configUpdated ? (
-                    <span className="tag tag-ok">已录入</span>
-                  ) : (
-                    <span className="tag tag-pending">暂无录入</span>
-                  )}
-                </td>
-                <td>老板人工录入</td>
-                <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                  最近更新：
-                  {freshness.demo
-                    ? "演示数据"
-                    : user.role === "staff"
-                      ? "—"
-                      : configUpdated ?? "暂无录入"}
-                  。工资体系在「工资」页配置、门店成本在「门店成本」页录入；无自动抓取，更新时间以人工录入为准。
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* 指令57 自扫：抓取日志整节仅老板 / 合伙人渲染；店员不再出「无权限」占位卡。 */}
-        {sensitive ? (
-          <>
+        )}
+        {sensitive && (
+          <div>
+            <span>最近一次成功抓取</span>
+            <strong>{refreshMarker.lastSuccessAt || "—"}</strong>
+            <p className="ops-note">{fetchStatusText}</p>
+          </div>
+        )}
+      </section>
+      <h2 className="section-title">数据源</h2>
+      <section className="ops-panel ops-sources">
+        {sources.map(item => (
+          <div className="ops-source" key={item.name}>
+            <strong>{item.name}</strong>
+            <span className={`ops-badge ops-${item.tone ?? "neutral"}`}>{item.state}</span>
+            <p className="ops-note">{item.detail}</p>
+          </div>
+        ))}
+      </section>
+      {sensitive && (
+        <>
           <h2 className="section-title">最近记录</h2>
-          {fetchLogsEmpty || logs.every((log) => isRetiredBaseline(log)) ? (
-            <div className="card">
-              <p className="empty">暂无抓取记录</p>
-            </div>
-          ) : (
-          <div className="card table-wrap">
-            <table className="report">
-              <thead>
-                <tr>
-                  <th>时间</th>
-                  <th>来源</th>
-                  <th>状态</th>
-                  <th style={{ textAlign: "left" }}>信息</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.filter((log) => !isRetiredBaseline(log)).map((l, i) => {
-                  const shown = fmtTime(String(l.created_at)) ?? "—";
-                  const staleRow = l.status === "success" && staleDays != null;
-                  const demoRow = user.demo && !fromDb;
-                  const label = staleRow
-                    ? { text: `已停摆 ${staleDays} 天`, cls: "tag tag-stale" }
-                    : demoRow
-                      ? { text: "演示", cls: "tag tag-pending" }
-                      : STATUS_LABEL[l.status] ?? { text: "未知", cls: "tag" };
-                  return (
-                  <tr key={i}>
-                    <td>{shown}</td>
-                    <td>{sourceLabel(l.source)}</td>
-                    <td>
-                      <span className={label.cls}>{label.text}</span>
-                    </td>
-                    <td style={{ textAlign: "left", whiteSpace: "normal" }}>{l.message ?? "—"}</td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          )}
-          </>
-        ) : null}
-      </main>
-    </>
+          <section className="ops-panel">
+            {!history.length ? <p className="ops-note">暂无抓取记录</p> : (
+              <table className="ops-table">
+                <thead><tr><th>时间</th><th>来源</th><th>状态</th><th>说明</th></tr></thead>
+                <tbody>
+                  {history.map((log, index) => (
+                    <tr key={index}>
+                      <td data-label="时间">{log.when || "—"}</td>
+                      <td data-label="来源">{sourceLabel(log.source)}</td>
+                      <td data-label="状态"><span className={log.label.cls}>{log.label.text}</span></td>
+                      <td data-label="说明">{log.message || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      )}
+    </main>
   );
 }

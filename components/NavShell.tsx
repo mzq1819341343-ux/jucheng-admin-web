@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Glyph from "./Glyph";
 import { usePathname } from "next/navigation";
 
 /**
@@ -19,6 +20,7 @@ export default function NavShell({ children }: { children: ReactNode }) {
     const mq = window.matchMedia("(max-width: 900px)");
     function sync() {
       setNarrow(mq.matches);
+      if (mq.matches) closeDrawer();
     }
     sync();
     mq.addEventListener("change", sync);
@@ -60,7 +62,7 @@ export default function NavShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <input
+      <input hidden
         ref={toggleRef}
         id="nav-toggle"
         className="nav-toggle"
@@ -68,16 +70,15 @@ export default function NavShell({ children }: { children: ReactNode }) {
         onChange={(event) => setOpen(event.target.checked)}
       />
       <div className="nav-mobile-bar">
-        <label
-          htmlFor="nav-toggle"
+        <button
+          type="button" onClick={()=>toggleRef.current?.click()}
           className="nav-burger"
           aria-controls="console-nav"
           aria-expanded={open}
           aria-label={open ? "关闭导航菜单" : "打开导航菜单"}
         >
-          <span className="nav-icon-open" aria-hidden="true">☰</span>
-          <span className="nav-icon-close" aria-hidden="true">✕</span>
-        </label>
+          <Glyph name={open?"close":"menu"} size={21}/>
+        </button>
         <span className="nav-mobile-title">聚成</span>
       </div>
       <label htmlFor="nav-toggle" className="nav-backdrop" aria-hidden="true" />

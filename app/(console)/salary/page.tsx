@@ -27,7 +27,7 @@ import {
   getMetrics,
 } from "@/lib/data";
 import { STORE_LABEL } from "@/lib/stores";
-import { money, money2 } from "@/lib/format";
+import { money2 } from "@/lib/format";
 import { salaryDashboardVisible } from "@/lib/salary-dashboard";
 
 function isLead(role: string): role is "owner" | "partner" {
@@ -45,11 +45,7 @@ export default async function SalaryPage() {
 
   return (
     <main className="container calm no-enter salary-page">
-      <div className="eyebrow">
-        <span className="en">SALARY</span>
-        <span className="eyebrow-cn">工资</span>
-      </div>
-      <h1 className="page-title">{user.role === "staff" ? "我的薪酬" : "工资"}</h1>
+      <h1 className="page-title">{user.role === "staff" ? "我的薪酬" : "工资管理"}</h1>
 
       {isLead(user.role) ? (
         <Suspense fallback={<div className="skel skel-block" aria-hidden="true" />}>
@@ -403,18 +399,18 @@ async function StaffSalary({ user }: { user: Awaited<ReturnType<typeof getCurren
 
   return (
     <>
-      <div className="kpi-row">
+      <div className="kpi-row salary-staff">
         <div className="kpi-card">
           <div className="kpi-label">
-            本月实发（{latest.month}，{STORE_LABEL[latest.scope]}）
+            最新实发（{latest.month}，{STORE_LABEL[latest.scope]}）
           </div>
-          <KpiValue value={money(latest.net_amount)} unit="元" />
+          <KpiValue value={money2(latest.net_amount)} unit="元" />
         </div>
       </div>
       <div className="kpi-row salary-gap">
-        <KpiCard label="底薪" value={money(latest.base_amount)} unit="元" />
-        <KpiCard label="提成" value={money(latest.commission_amount)} unit="元" />
-        <KpiCard label="扣款" value={money(latest.deduction_amount)} unit="元" />
+        <KpiCard label="底薪" value={money2(latest.base_amount)} unit="元" />
+        <KpiCard label="提成" value={money2(latest.commission_amount)} unit="元" />
+        <KpiCard label="扣款" value={money2(latest.deduction_amount)} unit="元" />
       </div>
 
       {rows.length > 1 ? (

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import Link from "next/link";
-import KpiCard, { KpiValue } from "@/components/KpiCard";
+import { useSalaryData } from "@/components/SalaryDashboardCard";
+import { readPreviewMistakes, setSalaryPreview } from "@/components/SalaryPreview";
 import RealtimePayrollExport from "@/components/RealtimePayrollExport";
 import { money2 } from "@/lib/format";
 import {
@@ -21,20 +22,11 @@ import {
   formatShanghaiDateTime,
   handFillShown,
   parseHandFillAmount,
-  shanghaiYearMonth,
   showAccessoriesColumn,
   shownAfterDeduction,
   type RealtimeSalaryPerson,
-  type RealtimeSalaryResponse,
+  type RealtimeSalaryTotals,
 } from "@/lib/salary-realtime";
-import { SALARY_REALTIME_REFRESH_EVENT } from "@/lib/salary-realtime-refresh";
-
-/**
- * 实时工资 · 人效卡。老板 / 合伙人由工资页渲染；店员整卡不渲染。
- * 应发来自 GET /api/salary/realtime。失误合计与扣后实发也在这份响应里。
- * 事由明细只在老板展开某人时另取，合伙人不请求、不展示。
- * 本轮编辑只覆盖表里已有的人，没有单独的「添加不在表中的人」入口。
- */
 
 type Phase = "loading" | "ready" | "error";
 type SalaryRole = "owner" | "partner";
@@ -54,13 +46,6 @@ interface EditorLine extends MistakeLineInput {
   key: string;
 }
 
-function messageFor(status: number, code: string): string {
-  if (status === 401) return "未登录，无法读取实时工资草案";
-  if (status === 403) return "当前角色无权查看实时工资草案";
-  if (code === "mistake totals unavailable") return "失误合计暂不可用";
-  return "实时工资草案读取失败";
-}
-
 function blankLine(): EditorLine {
   return { key: crypto.randomUUID(), id: null, reason: "", amount: "", note: "" };
 }
@@ -77,23 +62,15 @@ function lineFromRow(row: SalaryMistakeDetail): EditorLine {
 
 export default function RealtimePayrollCard({
   role,
-  summary = "full",
-  month: monthProp,
+  month,
   confirmRef,
 }: {
   role: SalaryRole;
-  /** full：合计卡和草案表都在本卡。table：合计卡改由同页汇总承担，本卡只留草案表。 */
-  summary?: "full" | "table";
-  /** 与汇总共用的月份。传入后本卡不再单独放月份控件。 */
-  month?: string;
-  confirmRef?: MutableRefObject<() => boolean>;
+  month: string;
+  confirmRef: MutableRefObject<() => boolean>;
 }) {
   const canEdit = role === "owner";
-  const [monthState, setMonthState] = useState(monthProp ?? shanghaiYearMonth);
-  const month = monthProp ?? monthState;
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [message, setMessage] = useState("");
-  const [payload, setPayload] = useState<RealtimeSalaryResponse | null>(null);
+  const { payload, message, phase, refresh, demo } = useSalaryData();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [editorDirty, setEditorDirty] = useState(false);
   const [handDirty, setHandDirty] = useState(false);
@@ -103,9 +80,6 @@ export default function RealtimePayrollCard({
   const acceptedLeaveRef = useRef(false);
   const lastSignatureRef = useRef("");
   const salaryHrefRef = useRef("");
-  const inflightRef = useRef<AbortController | null>(null);
-  const hasPayloadRef = useRef(false);
-
   const onHandDirtyChange = useCallback((personKey: string, dirty: boolean) => {
     const keys = handDirtyKeys.current;
     if (dirty) keys.add(personKey);
@@ -141,67 +115,10 @@ export default function RealtimePayrollCard({
     return true;
   }
 
-  if (confirmRef) confirmRef.current = confirmDiscard;
-
-  const loadPayload = useCallback(async (targetMonth: string, signal: AbortSignal, quiet: boolean) => {
-    if (!quiet) {
-      hasPayloadRef.current = false;
-      setPhase("loading");
-      setMessage("");
-      setPayload(null);
-    }
-    const fail = (text: string) => {
-      if (signal.aborted) return;
-      if (quiet && hasPayloadRef.current) return;
-      setPhase("error");
-      setMessage(text);
-    };
-    try {
-      const res = await fetch(`/api/salary/realtime?month=${encodeURIComponent(targetMonth)}`, {
-        cache: "no-store",
-        signal,
-      });
-      if (signal.aborted) return;
-      if (!res.ok) {
-        let code = "";
-        try {
-          const errBody = (await res.json()) as { error?: unknown };
-          if (typeof errBody.error === "string") code = errBody.error;
-        } catch {
-          code = "";
-        }
-        fail(messageFor(res.status, code));
-        return;
-      }
-      const body = (await res.json()) as RealtimeSalaryResponse;
-      if (signal.aborted) return;
-      if (!body || !Array.isArray(body.people) || !body.totals) {
-        fail("实时工资草案读取失败");
-        return;
-      }
-      hasPayloadRef.current = true;
-      setPayload(body);
-      setPhase("ready");
-    } catch {
-      fail("实时工资草案读取失败");
-    }
-  }, []);
-
-  const beginLoad = useCallback(
-    (targetMonth: string, quiet: boolean) => {
-      inflightRef.current?.abort();
-      const ctrl = new AbortController();
-      inflightRef.current = ctrl;
-      return loadPayload(targetMonth, ctrl.signal, quiet);
-    },
-    [loadPayload]
-  );
-
   useEffect(() => {
-    setOpenKey(null);
-    void beginLoad(month, false);
-    return () => inflightRef.current?.abort();
-  }, [month, beginLoad]);
+    confirmRef.current = confirmDiscard;
+    return () => { confirmRef.current = () => true; };
+  }, [confirmRef]);
 
   useEffect(() => {
     if (!editorDirty && !handDirty) return;
@@ -264,301 +181,132 @@ export default function RealtimePayrollCard({
     };
   }, [editorDirty, handDirty]);
 
-  const refreshQuiet = useCallback(() => beginLoad(month, true), [beginLoad, month]);
-
-  useEffect(() => {
-    const onRefresh = () => {
-      void refreshQuiet();
-    };
-    window.addEventListener(SALARY_REALTIME_REFRESH_EVENT, onRefresh);
-    return () => window.removeEventListener(SALARY_REALTIME_REFRESH_EVENT, onRefresh);
-  }, [refreshQuiet]);
-
   const people = payload?.people ?? [];
-  const empty = phase === "ready" && people.length === 0;
-  const showPeople = phase === "ready" && payload !== null && people.length > 0;
-  const showAccessories = payload ? showAccessoriesColumn(payload) : false;
   const handFill = payload ? handFillShown(payload) : false;
-  const headcount = people.filter((person) => person.in_draft).length;
-  const columns = (showAccessories ? 1 : 0) + (handFill ? 2 : 0) + 8;
-  const exportNote = exportNotice(phase, people.length);
-  const afterTotal = payload
-    ? shownAfterDeduction({
-        gross: payload.totals.gross,
-        mistake_total: payload.totals.mistake_total,
-        after_deduction: payload.totals.after_deduction,
-      })
-    : 0;
+  const showAccessories = payload ? showAccessoriesColumn(payload) : false;
+  const amountColumns: { key: keyof RealtimeSalaryTotals; label: string; className?: string }[] = [
+    { key: "base", label: "底薪" },
+    { key: "door", label: "上门" },
+    { key: "online", label: "线上" },
+    { key: "store", label: "门店" },
+  ];
+  if (showAccessories) amountColumns.push({ key: "accessories", label: "配件" });
+  if (handFill) amountColumns.push({ key: "subsidy", label: "补贴" }, { key: "bonus", label: "奖金" });
+  amountColumns.push(
+    { key: "gross", label: "应发", className: "payroll-gross" },
+    { key: "mistake_total", label: "失误扣款", className: "payroll-minus" },
+    { key: "after_deduction", label: "扣后", className: "payroll-net" },
+  );
+
+  function amounts(item: RealtimeSalaryPerson | RealtimeSalaryTotals) {
+    return amountColumns.map(({ key, label, className }) => {
+      const n = key === "after_deduction" ? shownAfterDeduction(item) : item[key];
+      return (
+        <td key={key} data-label={label} className={className}>
+          <span className={n != null && n < 0 ? "payroll-negative" : undefined}>{money2(n)}</span>
+        </td>
+      );
+    });
+  }
 
   function toggle(personKey: string) {
     if (openKey !== null && !confirmDiscard()) return;
-    setOpenKey((current) => (current === personKey ? null : personKey));
+    acceptedLeaveRef.current = false;
+    setOpenKey((current) => current === personKey ? null : personKey);
   }
 
+  const draftDirty = editorDirty || handDirty;
+  const exportNote = message || (draftDirty ? "请先保存修改或收起并放弃修改。" : exportNotice(phase, people.length));
   return (
-    <section aria-busy={phase === "loading"} aria-live="polite">
-      <h2 id={summary === "table" ? "salary-people" : undefined} className="section-title">
-        {summary === "table" ? "按人草案" : `实时工资 · 人效（${month}）`}
-      </h2>
-
-      {monthProp === undefined ? (
-        <div className="field salary-month">
-          <label htmlFor="realtime-salary-month">月份</label>
-          <input
-            id="realtime-salary-month"
-            type="month"
-            value={month}
-            onChange={(e) => {
-              const next = e.target.value;
-              if (!/^\d{4}-\d{2}$/.test(next) || next === month) {
-                e.target.value = month;
-                return;
-              }
-              if (!confirmDiscard()) {
-                e.target.value = month;
-                return;
-              }
-              setOpenKey(null);
-              setMonthState(next);
-            }}
-          />
-        </div>
-      ) : null}
-
-      <RealtimePayrollExport
-        month={month}
-        source={exportNote === null && payload ? { people: payload.people, totals: payload.totals } : null}
-        notice={exportNote}
-      />
-
-      {phase === "loading" ? <div className="skel skel-block salary-gap" aria-hidden="true" /> : null}
-
-      {phase === "error" ? (
-        <div className="card salary-gap">
-          <p className="empty" role="alert">
-            {message}
+    <section className="payroll-ledger" aria-busy={phase === "loading"}>
+      <div className="payroll-ledger-head">
+        <div>
+          <h2 id="salary-people" className="section-title">按人草案</h2>
+          <p className="payroll-caption">
+            {month} · 单位为元
+            {payload?.as_of ? <> · 截至 <time dateTime={payload.as_of}>{formatShanghaiDateTime(payload.as_of)}</time></> : null}
+            {demo && canEdit ? " · 试算结果刷新后重置" : null}
           </p>
         </div>
-      ) : null}
-
-      {empty ? (
-        <div className="card salary-gap">
-          <p className="empty">本月暂无草案</p>
-          <p className="page-desc">可切换月份，查看已有草案的月份。</p>
+        <RealtimePayrollExport
+          month={month}
+          source={exportNote === null && payload ? { people: payload.people, totals: payload.totals } : null}
+          notice={exportNote}
+        />
+      </div>
+      {phase === "loading" ? <div className="skel skel-block salary-gap" aria-hidden="true" /> : null}
+      {message ? (
+        <div className="payroll-warning" role="alert">
+          {message}
+          <button className="btn btn-ghost" type="button" onClick={() => void refresh()}>重新读取</button>
         </div>
       ) : null}
-
-      {showPeople && payload ? (
-        <>
-          {summary === "full" ? (
-            <>
-              <div className="kpi-row salary-gap">
-                <div className="kpi-card kpi-wide kpi-hero">
-                  <div className="kpi-label">应发合计（实时工资草案，{payload.month}）</div>
-                  <KpiValue value={money2(payload.totals.gross)} unit="元" />
-                  <div className="kpi-sub">
-                    计薪 {headcount} 人
-                    {payload.as_of ? (
-                      <>
-                        ｜截至 <time dateTime={payload.as_of}>{formatShanghaiDateTime(payload.as_of)}</time>
-                      </>
+      {draftDirty ? <p className="payroll-warning" role="status">金额修改后，保存才会更新合计和导出内容。</p> : null}
+      {phase === "ready" && !people.length ? <p className="empty">这个月尚无工资草案，请切换月份查看。</p> : null}
+      {payload && people.length ? (
+        <div className="table-wrap payroll-list">
+          <table className="report salary-people" aria-label={`${month} 工资草案，单位为元`}>
+            <thead>
+              <tr>
+                <th scope="col">姓名</th>
+                {amountColumns.map(col => <th scope="col" key={col.key}>{col.label}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {people.map((person) => {
+                const open = canEdit && openKey === person.person_key;
+                return (
+                  <Fragment key={person.person_key}>
+                    <tr className={open ? "payroll-item is-open" : "payroll-item"}>
+                      <td className="payroll-name">
+                        <div>
+                          <Link href={`/salary/people/${encodeURIComponent(person.person_key)}?month=${encodeURIComponent(month)}`}>
+                            {person.display_name}<span aria-hidden="true"> ›</span>
+                          </Link>
+                          {!person.in_draft ? <span className="payroll-draft">仅扣款</span> : null}
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              className="btn btn-ghost salary-row-edit"
+                              aria-expanded={open}
+                              aria-label={`${open ? "收起" : "编辑"}${person.display_name}工资`}
+                              onClick={() => toggle(person.person_key)}
+                            >
+                              {open ? "收起" : "编辑"}
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                      {amounts(person)}
+                    </tr>
+                    {open ? (
+                      <tr className="mistake-editor">
+                        <td colSpan={1 + amountColumns.length}>
+                          {handFill && person.in_draft ? (
+                            <HandFillEditor
+                              key={`${person.person_key}:${person.subsidy ?? 0}:${person.bonus ?? 0}`}
+                              month={month}
+                              person={person}
+                              onDirty={onHandDirtyChange}
+                              onSaved={refresh}
+                            />
+                          ) : null}
+                          <MistakeEditor month={month} personName={person.person_key} onSaved={refresh} onDirtyChange={onDirtyChange} />
+                        </td>
+                      </tr>
                     ) : null}
-                  </div>
-                </div>
-                <KpiCard label="失误合计" value={money2(payload.totals.mistake_total ?? 0)} unit="元" sub="本月失误扣款" />
-                <KpiCard
-                  label="扣后合计"
-                  value={money2(afterTotal)}
-                  unit="元"
-                  tone={afterTotal < 0 ? "negative" : "default"}
-                  sub="应发合计 − 失误合计"
-                />
-              </div>
-              <div className="kpi-row salary-gap">
-                <KpiCard label="计薪人数" value={String(headcount)} unit="人" />
-                {headcount > 0 ? (
-                  <KpiCard
-                    label="人均应发"
-                    value={money2(payload.totals.gross / headcount)}
-                    unit="元"
-                    sub="应发合计 ÷ 计薪人数"
-                  />
-                ) : null}
-                <KpiCard label="底薪合计" value={money2(payload.totals.base)} unit="元" />
-                <KpiCard label="上门合计" value={money2(payload.totals.door)} unit="元" />
-                <KpiCard label="线上合计" value={money2(payload.totals.online)} unit="元" />
-                <KpiCard label="门店合计" value={money2(payload.totals.store)} unit="元" />
-                {showAccessories ? (
-                  <KpiCard label="配件合计" value={money2(payload.totals.accessories)} unit="元" />
-                ) : null}
-              </div>
-            </>
-          ) : null}
-
-          <div className="card salary-gap">
-            {summary === "table" ? null : <h3 className="section-title salary-title-tight">按人明细</h3>}
-            <div className="table-wrap">
-              <table className={handFill ? "report salary-people salary-people-hand" : "report salary-people"}>
-                <thead>
-                  <tr>
-                    <th>姓名</th>
-                    <th>底薪（元）</th>
-                    <th>上门（元）</th>
-                    <th>线上（元）</th>
-                    <th>门店（元）</th>
-                    {showAccessories ? <th>配件（元）</th> : null}
-                    {handFill ? (
-                      <>
-                        <th>补贴（元）</th>
-                        <th>奖金（元）</th>
-                      </>
-                    ) : null}
-                    <th>应发（元）</th>
-                    <th>失误扣款（元）</th>
-                    <th>实发（元）</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {people.map((person) => {
-                    const open = canEdit && openKey === person.person_key;
-                    const after = shownAfterDeduction(person);
-                    return (
-                      <PersonRows
-                        key={person.person_key}
-                        person={person}
-                        after={after}
-                        showAccessories={showAccessories}
-                        handFill={handFill}
-                        canEdit={canEdit}
-                        open={open}
-                        columns={columns}
-                        month={payload.month}
-                        onToggle={() => toggle(person.person_key)}
-                        onSaved={refreshQuiet}
-                        onDirtyChange={onDirtyChange}
-                        onHandDirtyChange={onHandDirtyChange}
-                      />
-                    );
-                  })}
-                  <tr className="total">
-                    <td>合计</td>
-                    <td>{money2(payload.totals.base)}</td>
-                    <td>{money2(payload.totals.door)}</td>
-                    <td>{money2(payload.totals.online)}</td>
-                    <td>{money2(payload.totals.store)}</td>
-                    {showAccessories ? <td>{money2(payload.totals.accessories)}</td> : null}
-                    {handFill ? (
-                      <>
-                        <td>{money2(payload.totals.subsidy ?? 0)}</td>
-                        <td>{money2(payload.totals.bonus ?? 0)}</td>
-                      </>
-                    ) : null}
-                    <td>{money2(payload.totals.gross)}</td>
-                    <td>{money2(payload.totals.mistake_total ?? 0)}</td>
-                    <td>{money2(afterTotal)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
+                  </Fragment>
+                );
+              })}
+              <tr className="total">
+                <td className="payroll-name">合计</td>
+                {amounts(payload.totals)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
-  );
-}
-
-function PersonRows({
-  person,
-  after,
-  showAccessories,
-  handFill,
-  canEdit,
-  open,
-  columns,
-  month,
-  onToggle,
-  onSaved,
-  onDirtyChange,
-  onHandDirtyChange,
-}: {
-  person: RealtimeSalaryPerson;
-  after: number;
-  showAccessories: boolean;
-  handFill: boolean;
-  canEdit: boolean;
-  open: boolean;
-  columns: number;
-  month: string;
-  onToggle: () => void;
-  onSaved: () => Promise<void>;
-  onDirtyChange: (dirty: boolean, signature: string) => void;
-  onHandDirtyChange: (personKey: string, dirty: boolean) => void;
-}) {
-  const canFill = canEdit && handFill && person.in_draft;
-  return (
-    <>
-      <tr onClick={canEdit ? onToggle : undefined} style={canEdit ? { cursor: "pointer" } : undefined}>
-        <td>
-          <Link
-            href={`/salary/people/${encodeURIComponent(person.person_key)}?month=${encodeURIComponent(month)}`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            {person.display_name}
-          </Link>
-          {canEdit ? (
-            <button
-              type="button"
-              className="btn btn-ghost salary-row-edit"
-              aria-expanded={open}
-              onClick={(event) => {
-                event.stopPropagation();
-                onToggle();
-              }}
-            >
-              {open ? "收起" : "编辑"}
-            </button>
-          ) : null}
-        </td>
-        <td>{money2(person.base)}</td>
-        <td>{money2(person.door)}</td>
-        <td>{money2(person.online)}</td>
-        <td>{money2(person.store)}</td>
-        {showAccessories ? <td>{money2(person.accessories)}</td> : null}
-        {handFill ? (
-          canFill ? (
-            <HandFillCells
-              key={`${person.person_key}:${person.subsidy ?? 0}:${person.bonus ?? 0}`}
-              month={month}
-              person={person}
-              onDirty={onHandDirtyChange}
-              onSaved={onSaved}
-            />
-          ) : (
-            <>
-              <td>{money2(person.subsidy ?? 0)}</td>
-              <td>
-                {money2(person.bonus ?? 0)}
-              </td>
-            </>
-          )
-        ) : null}
-        <td>{money2(person.gross)}</td>
-        <td>{money2(person.mistake_total ?? 0)}</td>
-        <td style={after < 0 ? { color: "var(--negative)" } : undefined}>{money2(after)}</td>
-      </tr>
-      {open ? (
-        <tr className="mistake-editor">
-          <td colSpan={columns}>
-            <MistakeEditor
-              month={month}
-              personName={person.person_key}
-              onSaved={onSaved}
-              onDirtyChange={onDirtyChange}
-            />
-          </td>
-        </tr>
-      ) : null}
-    </>
   );
 }
 
@@ -573,7 +321,7 @@ function sameHand(text: string, server: number | undefined): boolean {
   return parsed !== null && parsed === target;
 }
 
-function HandFillCells({
+function HandFillEditor({
   month,
   person,
   onDirty,
@@ -584,6 +332,7 @@ function HandFillCells({
   onDirty: (personKey: string, dirty: boolean) => void;
   onSaved: () => Promise<void>;
 }) {
+  const { demo } = useSalaryData();
   const [subsidyText, setSubsidyText] = useState(() => formatHand(person.subsidy));
   const [bonusText, setBonusText] = useState(() => formatHand(person.bonus));
   const [error, setError] = useState("");
@@ -598,8 +347,7 @@ function HandFillCells({
     return () => onDirty(person.person_key, false);
   }, [onDirty, person.person_key]);
 
-  async function onSave(event: { stopPropagation: () => void }) {
-    event.stopPropagation();
+  async function onSave() {
     const subsidy = parseHandFillAmount(subsidyText.trim() === "" ? "0" : subsidyText.trim());
     const bonus = parseHandFillAmount(bonusText.trim() === "" ? "0" : bonusText.trim());
     if (subsidy === null || bonus === null) {
@@ -609,6 +357,11 @@ function HandFillCells({
     setBusy(true);
     setError("");
     try {
+      if (demo) {
+        setSalaryPreview(month, person.person_key, { subsidy, bonus });
+        await onSaved();
+        return;
+      }
       const res = await fetch("/api/salary/realtime", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -640,24 +393,24 @@ function HandFillCells({
   }
 
   return (
-    <>
-      <td className="salary-hand-cell" onClick={(event) => event.stopPropagation()}>
-        <input
-          className="salary-hand-input"
-          inputMode="decimal"
-          aria-label={`${person.display_name} 补贴（元）`}
-          value={subsidyText}
-          disabled={busy}
-          onChange={(event) => {
-            setSubsidyText(event.target.value);
-            setError("");
-          }}
-        />
-      </td>
-      <td className="salary-hand-cell" onClick={(event) => event.stopPropagation()}>
-        <div className="salary-hand-save">
+    <div className="payroll-edits">
+      <div className="field">
+        <label>补贴（元）
           <input
-            className="salary-hand-input"
+            inputMode="decimal"
+            aria-label={`${person.display_name} 补贴（元）`}
+            value={subsidyText}
+            disabled={busy}
+            onChange={(event) => {
+              setSubsidyText(event.target.value);
+              setError("");
+            }}
+          />
+        </label>
+      </div>
+      <div className="field">
+        <label>奖金（元）
+          <input
             inputMode="decimal"
             aria-label={`${person.display_name} 奖金（元）`}
             value={bonusText}
@@ -667,22 +420,18 @@ function HandFillCells({
               setError("");
             }}
           />
-          <button
-            type="button"
-            className="btn btn-ghost salary-row-edit"
-            disabled={busy || !dirty}
-            onClick={(event) => void onSave(event)}
-          >
-            {busy ? "保存中" : "保存"}
-          </button>
-        </div>
-        {error ? (
-          <p className="empty salary-gap" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </td>
-    </>
+        </label>
+      </div>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy || !dirty}
+        onClick={() => void onSave()}
+      >
+        {busy ? "保存中" : "保存补贴和奖金"}
+      </button>
+      {error ? <p role="alert">{error}</p> : null}
+    </div>
   );
 }
 
@@ -697,6 +446,7 @@ function MistakeEditor({
   onSaved: () => Promise<void>;
   onDirtyChange: (dirty: boolean, signature: string) => void;
 }) {
+  const { demo } = useSalaryData();
   const [lines, setLines] = useState<EditorLine[] | null>(null);
   const [baseline, setBaseline] = useState<string | null>(null);
   const [original, setOriginal] = useState<SalaryMistakeDetail[]>([]);
@@ -707,6 +457,16 @@ function MistakeEditor({
 
   const load = useCallback(async () => {
     setError("");
+    setBaseline(null);
+    if (demo) {
+      const rows = readPreviewMistakes(month, personName).map(row => ({
+        key: crypto.randomUUID(), id: null, reason: row.reason, note: row.note ?? "", amount: row.amount.toFixed(2),
+      }));
+      const next = rows.length ? rows : [blankLine()];
+      setLines(next);
+      setBaseline(mistakeLineSignature(next));
+      return;
+    }
     const res = await fetch(
       `/api/salary/mistake/details?month=${encodeURIComponent(month)}&person_name=${encodeURIComponent(personName)}`,
       { cache: "no-store" }
@@ -727,12 +487,12 @@ function MistakeEditor({
     setOriginal(rows);
     setLines(nextLines);
     setBaseline(mistakeLineSignature(nextLines));
-  }, [month, personName]);
+  }, [month, personName, demo]);
 
   useEffect(() => {
     void load().catch(() => {
       setLines([]);
-      setBaseline(mistakeLineSignature([]));
+      setBaseline(null);
       setError("失误明细读取失败");
     });
   }, [load]);
@@ -755,6 +515,12 @@ function MistakeEditor({
     setBusy(true);
     setError("");
     try {
+      if (demo) {
+        setSalaryPreview(month, personName, { mistakes: validated.lines });
+        await onSaved();
+        await load();
+        return;
+      }
       const keptIds = new Set(
         validated.lines.flatMap((line) => (line.id ? [line.id] : []))
       );
@@ -801,11 +567,12 @@ function MistakeEditor({
       onDirtyChange(false, saved);
       await load();
     } catch {
-      setError("保存失败，请重试");
       try {
-        await load();
+        await Promise.all([load(), onSaved()]);
+        setError("扣款未全部保存，请核对最新明细后再试。");
       } catch {
-        setError("保存失败，请重试");
+        setBaseline(null);
+        setError("无法确认扣款保存结果，请重新读取草案。");
       }
     } finally {
       setBusy(false);
@@ -816,9 +583,9 @@ function MistakeEditor({
 
   return (
     <div className="mistake-editor-panel">
-      <p className="salary-meta">合计 {money2(live)} 元</p>
+      <p className="salary-meta">失误扣款合计 {money2(live)} 元</p>
       {lines === null ? <div className="skel skel-block" aria-hidden="true" /> : null}
-      {lines ? (
+      {lines && baseline !== null ? (
         <>
           <div className="mistake-lines">
             {lines.map((line, index) => (
@@ -888,8 +655,8 @@ function MistakeEditor({
             >
               添加一行
             </button>
-            <button type="button" className="btn" disabled={busy || lines === null} onClick={() => void onSave()}>
-              {busy ? "保存中" : "保存"}
+            <button type="button" className="btn" disabled={busy || !isDirty || baseline === null} onClick={() => void onSave()}>
+              {busy ? "保存中" : "保存扣款"}
             </button>
           </div>
         </>

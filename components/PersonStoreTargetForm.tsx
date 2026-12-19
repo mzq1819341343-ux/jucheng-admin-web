@@ -37,6 +37,7 @@ export default function PersonStoreTargetForm({
   existing,
   persist,
   tableMissing,
+  initialStore,
 }: {
   month: string;
   stores: StoreOption[];
@@ -44,10 +45,11 @@ export default function PersonStoreTargetForm({
   existing: MonthlySalesTarget[];
   persist: boolean;
   tableMissing: boolean;
+  initialStore?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [storeId, setStoreId] = useState(stores[0]?.id ?? "");
+  const [storeId, setStoreId] = useState(stores.find(store=>store.id===initialStore)?.id ?? stores[0]?.id ?? "");
   const [employeeId, setEmployeeId] = useState(people.find((person) => person.employment_status === "在职")?.id ?? people[0]?.id ?? "");
   const [recycle, setRecycle] = useState("");
   const [accessories, setAccessories] = useState("");
@@ -56,7 +58,7 @@ export default function PersonStoreTargetForm({
 
   const names = useMemo(() => new Map(people.map((person) => [person.id, person.person_name])), [people]);
   const storeNames = useMemo(() => new Map(stores.map((store) => [store.id, store.name])), [stores]);
-  const monthRows = existing.filter((row) => row.month === month);
+  const monthRows = existing.filter((row) => row.month === month && (!initialStore || initialStore === row.store_id));
 
   useEffect(() => {
     const found = existing.find(
@@ -129,7 +131,7 @@ export default function PersonStoreTargetForm({
           ))}
         </ul>
       )}
-      {!open ? (
+      {people.length===0 || stores.length===0 ? <p className="page-desc">{persist?"请先维护在职名单和门店。":"当前演示没有在职名单，暂时无法设置个人目标。"}</p> : !open ? (
         <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)} disabled={people.length === 0 || stores.length === 0}>
           设定{month}目标
         </button>

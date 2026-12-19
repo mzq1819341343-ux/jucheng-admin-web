@@ -1,0 +1,132 @@
+/* 聚成经营后台 · 日间主题 */
+:root {
+  --bg:#f4f6f9; --bg-2:#f7f9fb; --card-hover:#f4faf7; --text:#16243b; --muted:#516076;
+  --faint:#66768a; --label:#485b72; --border:#e1e7ed; --border-soft:#edf1f4;
+  --primary:#116c58; --primary-hover:#095742; --gold-dim:#b4dacf; --green:#128265;
+  --sidebar-w:214px; --sidebar-bg:#0F2C59; --sidebar-text:#e8f0fa; --sidebar-active:rgba(255,255,255,.14);
+  --sidebar-muted:#8fa8c4; --notice-bg:#e9f6f1; --notice-text:#105b4c;
+  --shadow:0 2px 4px #132b4204; --ring:#238975; --nav-mobile-h:56px;
+}
+::selection {background:#ace1cb}
+:focus-visible {outline:3px solid #48af96;outline-offset:2px}
+button,input,select,textarea {font-family:inherit}
+button,select,summary {cursor:pointer}
+svg {flex:none}
+body:has(.app-shell),.app-shell .app-main,body:has(.app-shell) .site-footer {background:var(--bg)}
+.app-shell {--ink:var(--text);--quiet:var(--faint);--line:var(--border)}
+.app-shell .container {max-width:1600px;padding:26px clamp(22px,2.45vw,42px) 44px;margin:0 auto}
+.app-shell h1.page-title {font-weight:700;font-size:25px;letter-spacing:-.025em;margin-bottom:15px}
+.app-shell .page-desc {font-size:13px;line-height:1.65}
+.app-shell .container .section-title {font-size:17px;line-height:1.5;font-weight:640;margin:24px 0 12px}
+.app-shell :is(.card,.biz-card,.kpi-card,.net-panel,.net-summary-card,.hero-net,.cost-details,.annual-strip,.salary-fold,.help-notice,.alert-bar),
+.app-shell .overview-page .ov-panel,.jc-panel,.jc-stat {background:white;border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);min-width:0}
+.app-shell .card:not(.table-wrap){padding:20px}
+.app-shell .btn,.login-wrap .btn {border-radius:9px;min-height:36px;font-size:14px;font-weight:550;padding:7px 15px}
+.app-shell .btn-ghost {background:#fff;color:var(--primary);border-color:#bfd8d0}
+.app-shell .btn-ghost:hover {background:#ecf8f2}
+.app-shell .field :is(input,textarea,select),.login-wrap .field input {border-radius:8px;padding:9px 11px;font-size:14px;border-color:#d7dfe8}
+.app-shell .field label {font-size:13px;font-weight:500;color:var(--muted)}
+.app-shell .chip {border-radius:8px;padding:7px 13px;font-size:13px;line-height:1.5}
+.app-shell .chip.chip-active {color:white;background:var(--primary);border-color:var(--primary)}
+.app-shell .skel {border-radius:12px;background-color:#e6edf0}
+.app-shell .notice,.login-wrap .notice {border-radius:10px;border:1px solid #cbe6dd;background:#f1faf6;color:#215e51;font-size:14px}
+.app-shell .notice a {color:var(--primary);font-weight:600}
+.app-shell .sidebar {border-right:0;padding:0 14px;gap:0;background:var(--sidebar-bg);color:var(--sidebar-text)}
+.jc-brand {display:flex;align-items:center;padding:23px 10px 16px;font-size:22px;font-weight:730;line-height:1.3;gap:9px;color:var(--sidebar-text);white-space:nowrap}
+.jc-brand span {font-size:12px;color:var(--sidebar-muted);font-weight:500;padding-left:9px;border-left:1px solid rgba(232,240,250,.28)}
+.jc-group {padding:14px 0}
+.jc-group+.jc-group {border-top:1px solid rgba(232,240,250,.12);padding-top:20px}
+.jc-group p {margin:0 13px 9px;color:var(--sidebar-muted);font-weight:500;font-size:12px;letter-spacing:.06em}
+.sidebar .menu .jc-group a {border-radius:9px;font-size:14px;font-weight:500;gap:13px;padding:0 14px;min-height:43px;margin:3px 0;color:var(--sidebar-text)}
+.sidebar .menu .jc-group a:hover {color:#fff;background:rgba(255,255,255,.08)}
+.sidebar .menu .jc-group a[aria-current] {background:var(--sidebar-active);color:#fff;font-weight:650}
+.jc-profile {display:flex;gap:10px;align-items:center;border-top:1px solid rgba(232,240,250,.12);padding:18px 4px;color:var(--sidebar-text)}
+.jc-avatar {display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:36px;height:36px;flex:none;font-weight:650}
+.jc-profile div:nth-child(2) {min-width:0}
+.jc-profile small {display:block;overflow:hidden;text-overflow:ellipsis;color:var(--sidebar-muted);font-size:12px}
+.jc-profile .btn.btn-ghost {font-size:13px;border:none;margin-left:auto;color:var(--sidebar-muted);padding:6px 8px;white-space:nowrap;background:transparent}
+.jc-top {display:flex;align-items:center;flex-wrap:nowrap;gap:20px;min-height:64px;background:white;border-bottom:1px solid var(--line);padding:0 clamp(22px,2.45vw,42px)}
+.jc-crumb,.jc-search,.jc-demo,.jc-input,.jc-find a {display:flex;align-items:center;gap:10px;font-size:13px;color:var(--faint)}
+.jc-crumb {white-space:nowrap}
+.jc-crumb b {color:var(--ink);font-weight:520;white-space:nowrap}
+.jc-search {margin-left:auto;background:#f6f8fa;border:1px solid var(--line);height:34px;min-width:174px;border-radius:9px;padding:0 9px}
+.jc-search kbd {border:1px solid var(--border);background:white;border-radius:5px;font:11px var(--sans);padding:2px 5px;margin-left:auto}
+.jc-demo {gap:8px;flex-wrap:nowrap;white-space:nowrap}
+.jc-demo span {color:var(--primary);font-size:12px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.jc-demo span:before {content:"";width:7px;height:7px;border-radius:50%;background:#2da37b;flex:none}
+.jc-demo select {font-size:13px;border:none;background:white;color:var(--ink);min-height:34px;font-weight:550;max-width:7.2rem}
+.jc-find,.jc-drawer {border:0;box-shadow:0 25px 65px #17283c2b;padding:0;color:var(--ink)}
+.jc-find {width:min(440px,92%);border-radius:16px;max-height:76dvh}
+.jc-find>div {padding:12px}
+.jc-find::backdrop,.jc-drawer::backdrop {background:#10233855;backdrop-filter:blur(2px)}
+.jc-find a {font-size:15px;padding:10px 12px;border-radius:8px;color:var(--text)}
+.jc-find a:hover,.jc-find a:focus-visible {background:var(--sidebar-active);color:var(--primary)}
+.jc-input {border-bottom:1px solid var(--border);padding:4px 10px 12px;margin-bottom:8px}
+.jc-input input {min-width:0;flex:1;border:none;font-size:16px;outline:none}
+.jc-input button,.jc-drawer header button {background:var(--bg);border:none;border-radius:8px;padding:8px;color:var(--muted);display:grid;place-items:center}
+.jc-find p {padding:10px}
+body:has(dialog[open]) {overflow:hidden}
+@media(max-width:900px){
+  body:has(.app-shell) .nav-burger {width:40px;height:40px;border:none;border-radius:8px;background:var(--bg)}
+  body:has(.app-shell) .nav-mobile-bar {right:auto;border-bottom:0;padding:0 12px}
+  .jc-top {position:fixed;z-index:86;top:0;right:0;left:0;min-height:var(--nav-mobile-h);gap:10px;padding-inline:12px}
+  .jc-search {min-width:34px;min-height:38px;border:none;justify-content:center;background:transparent;color:var(--ink)}
+  .jc-crumb,.jc-search span,.jc-search kbd,.sidebar .jc-brand {display:none}
+  .jc-demo {gap:6px}
+  .jc-demo span {display:none}
+  .jc-demo select {max-width:5.6rem;font-size:12px}
+  .app-shell .container {padding:20px 16px 32px}
+  .app-shell h1.page-title {font-size:22px}
+  .app-shell .card:not(.table-wrap) {padding:16px}
+  .app-shell .field :is(input,select,textarea) {font-size:16px}
+}
+@media(max-width:360px){.nav-mobile-title{font-size:16px}.jc-demo span{font-size:11px}.jc-top{gap:3px}}
+
+
+/* 经营报表 */
+.app-shell .jc-reports .report-tabs {display:flex;gap:4px;border-radius:12px;background:#fff;padding:4px}
+.app-shell .jc-reports .report-tabs .chip {min-height:36px;border:none;border-radius:8px;justify-content:center;white-space:nowrap}
+.app-shell .jc-reports .report-tabs .chip:not([aria-current]):hover {background:#eff7f3}
+.app-shell .jc-reports .compare-month-grid .chip {padding-inline:2px;white-space:nowrap}
+.app-shell .jc-reports.container {padding-inline:16px}
+.app-shell .jc-reports .table-wrap {overflow-x:auto}
+.app-shell .jc-reports table.report {table-layout:auto;width:100%}
+.app-shell .jc-reports table.report :is(th,td) {white-space:nowrap;padding:10px 6px;font-size:12px}
+.app-shell .jc-reports table.report th {background:var(--bg-2)}
+.app-shell .jc-reports table.report tbody tr:hover td {background:#f6faf9}
+.app-shell .jc-reports table.report tr.total td {background:#f4f7fa}
+.app-shell .jc-reports table.report tr:is(.row-selected,:target) td {background:#e8f7f0;color:#0c684f}
+.jc-monthly tr {scroll-margin-top:84px}
+.jc-month-detail {display:none}
+.jc-review-fold {margin-top:18px}
+.jc-review-fold>summary {padding:12px 14px;font-size:15px;font-weight:600;border-radius:10px;background:#fff;border:1px solid var(--border)}
+.jc-review-fold[open]>summary {margin-bottom:10px}
+.jc-review-fold>summary span {float:right;color:var(--muted);font-size:13px;font-weight:400}
+.login-wrap {background:radial-gradient(ellipse at 50% 0,#e2f2ed,transparent 62%),#f5f8fa}
+.login-wrap .login-card {border-radius:18px;border-color:#dce8e3;box-shadow:0 12px 36px #142f3b0a}
+.login-wrap .login-card .btn {min-height:44px;font-size:15px}
+.login-wrap .login-brand-slogan {text-shadow:none}
+.login-wrap .login-brand-name {color:var(--primary)}
+@media(max-width:760px){
+  .app-shell .jc-reports .report-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .app-shell .jc-reports .report-tabs .chip {width:100%;padding:6px}
+  .app-shell .jc-reports .jc-monthly :is(table.report,tbody,tr,td:first-child) {display:block;width:100%;min-width:0;position:static;padding:0}
+  .app-shell .jc-monthly :is(thead,td:not(:first-child),.jc-month-key) {display:none}
+  .jc-month-detail {display:block}
+  .jc-month-detail summary {display:grid;grid-template-columns:1fr auto minmax(34%,auto) 9px;gap:12px;align-items:center;padding:15px 13px;font-size:14px;line-height:1.4;font-weight:500}
+  .jc-month-detail summary::-webkit-details-marker {display:none}
+  .jc-month-detail summary span:nth-child(2) {color:var(--muted);font-size:13px;text-align:right}
+  .jc-month-detail summary b {text-align:right;font-weight:640}
+  .jc-month-detail summary:after {content:"";width:6px;height:6px;border:solid var(--faint);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-top:-4px}
+  .jc-month-detail[open] summary:after {transform:rotate(225deg);margin-top:4px}
+  .jc-month-detail[open] summary {color:var(--primary);background:#edf8f3}
+  .jc-month-detail dl {padding:6px 14px 12px;margin:0;background:white}
+  .jc-month-detail dl div {display:flex;justify-content:space-between;padding:6px 0;gap:8px}
+  .jc-month-detail dt {color:var(--muted);font-weight:400}
+  .jc-month-detail dd {margin:0;font-weight:550;color:var(--text)}
+  .login-wrap .field input {font-size:16px}
+}
+@media(max-width:360px){
+  .jc-month-detail summary {gap:6px;padding:14px 9px;font-size:13px}
+  .jc-month-detail summary span:nth-child(2) {font-size:12px}
+}

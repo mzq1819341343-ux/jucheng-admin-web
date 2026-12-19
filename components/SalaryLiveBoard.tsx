@@ -1,51 +1,53 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import RealtimePayrollCard from "@/components/RealtimePayrollCard";
-import SalaryDashboardCard from "@/components/SalaryDashboardCard";
-import { isYearMonth, shanghaiYearMonth } from "@/lib/salary-realtime";
+import SalaryDashboardCard, { SalaryData } from "@/components/SalaryDashboardCard";
+import { shanghaiYearMonth } from "@/lib/salary-realtime";
+
+function moveMonth(month: string, step: number) {
+  const [year, part] = month.split("-").map(Number);
+  const next = new Date(Date.UTC(year, part - 1 + step, 1));
+  return next.toISOString().slice(0, 7);
+}
 
 export default function SalaryLiveBoard({ role }: { role: "owner" | "partner" }) {
   const router = useRouter();
   const requested = useSearchParams().get("month");
-  const [month, setMonth] = useState(isYearMonth(requested) ? requested : shanghaiYearMonth());
+  const current = shanghaiYearMonth();
+  const month = requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : current;
   const confirmRef = useRef<() => boolean>(() => true);
 
   function commitMonth(next: string) {
-    setMonth(next);
-    router.replace(`/salary?month=${next}#salary-people`, { scroll: false });
+    if (next === month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(next) || !confirmRef.current()) return;
+    router.replace(`/salary?month=${next}`, { scroll: false });
   }
 
   return (
     <section className="salary-main" aria-label="实时工资">
       <div className="salary-toolbar">
-        <div className="field salary-month">
-          <label htmlFor="salary-live-month">月份</label>
-          <input
-            id="salary-live-month"
-            type="month"
-            value={month}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (!isYearMonth(next) || next === month) {
-                event.target.value = month;
-                return;
-              }
-              if (!confirmRef.current()) {
-                event.target.value = month;
-                return;
-              }
-              commitMonth(next);
-            }}
-          />
+        <h2 className="section-title">工资汇总 <span className="payroll-draft">草案</span></h2>
+        <div className="payroll-when">
+          <button type="button" aria-label="上个月" onClick={() => commitMonth(moveMonth(month, -1))}>‹</button>
+          <label className="payroll-month">
+            <span>{month.slice(0, 4)}年{Number(month.slice(5))}月</span>
+            <input
+              aria-label="工资月份"
+              id="salary-live-month"
+              type="month"
+              value={month}
+              onChange={(event) => commitMonth(event.target.value)}
+            />
+          </label>
+          <button type="button" aria-label="下个月" onClick={() => commitMonth(moveMonth(month, 1))}>›</button>
+          <button type="button" disabled={month === current} onClick={() => commitMonth(current)}>本月</button>
         </div>
       </div>
-      <div className="salary-metrics-block">
-        <h2 className="section-title">汇总</h2>
+      <SalaryData key={month} month={month}>
         <SalaryDashboardCard month={month} metricsOnly />
-      </div>
-      <RealtimePayrollCard role={role} summary="table" month={month} confirmRef={confirmRef} />
+        <RealtimePayrollCard role={role} month={month} confirmRef={confirmRef} />
+      </SalaryData>
     </section>
   );
 }

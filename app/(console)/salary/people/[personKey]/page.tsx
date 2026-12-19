@@ -1,122 +1,76 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import { useConsoleSession } from "@/components/ConsoleSession";
+import { SalaryData, useSalaryData } from "@/components/SalaryDashboardCard";
 import { money2 } from "@/lib/format";
-import {
-  isYearMonth,
-  shanghaiYearMonth,
-  type RealtimeSalaryPerson,
-  type RealtimeSalaryResponse,
-} from "@/lib/salary-realtime";
-
-type Phase = "loading" | "ready" | "missing" | "error";
-
-function messageFor(status: number): string {
-  if (status === 401) return "未登录，无法读取实时工资草案";
-  if (status === 403) return "当前角色无权查看实时工资草案";
-  return "实时工资草案读取失败";
-}
-
-function personKeyFromParam(value: string | string[] | undefined): string {
-  const raw = Array.isArray(value) ? value[0] ?? "" : value ?? "";
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
+import { salaryDashboardVisible } from "@/lib/salary-dashboard";
+import { shanghaiYearMonth, shownAfterDeduction, showAccessoriesColumn } from "@/lib/salary-realtime";
 
 export default function PersonMonthPage() {
-  const params = useParams<{ personKey: string }>();
-  const search = useSearchParams();
-  const personKey = personKeyFromParam(params.personKey);
-  const requested = search.get("month");
-  const month = isYearMonth(requested) ? requested : shanghaiYearMonth();
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [message, setMessage] = useState("");
-  const [person, setPerson] = useState<RealtimeSalaryPerson | null>(null);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setPhase("loading");
-    setPerson(null);
-    setMessage("");
-    fetch(`/api/salary/realtime?month=${encodeURIComponent(month)}`, {
-      cache: "no-store",
-      signal: ctrl.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          setPhase("error");
-          setMessage(messageFor(res.status));
-          return;
-        }
-        const body = (await res.json()) as RealtimeSalaryResponse;
-        const found = Array.isArray(body?.people)
-          ? body.people.find((row) => row.person_key === personKey) ?? null
-          : null;
-        setPerson(found);
-        setPhase(found ? "ready" : "missing");
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setPhase("error");
-        setMessage("实时工资草案读取失败");
-      });
-    return () => ctrl.abort();
-  }, [month, personKey]);
-
-  const back = `/salary?month=${month}#salary-people`;
-
+  const { personKey } = useParams<{ personKey: string }>();
+  const requested = useSearchParams().get("month");
+  const month = requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : shanghaiYearMonth();
+  const session = useConsoleSession();
+  const permitted = salaryDashboardVisible(session?.role);
   return (
     <main className="container calm no-enter salary-page person-month">
-      <div className="eyebrow">
-        <span className="eyebrow-cn">员工业绩</span>
-      </div>
-      <h1 className="page-title">{personKey || "员工"}</h1>
-      <p className="page-desc">
-        <Link href={back}>{month} · 返回按人草案</Link>
-      </p>
-
-      <section className="pm-month" aria-label="月度">
-        <h2 className="section-title">月度</h2>
-        {phase === "loading" ? <div className="skel skel-block" aria-hidden="true" /> : null}
-        {phase === "error" ? <p className="empty">{message}</p> : null}
-        {phase === "missing" ? <p className="empty">暂无</p> : null}
-        {phase === "ready" && person ? <MonthFields person={person} /> : null}
-      </section>
-
-      <section className="pm-daily" aria-label="按日">
-        <h2 className="section-title">按日</h2>
-        <p>暂无</p>
-        <p className="pm-note">台账无按日明细</p>
-      </section>
+      <Link className="payroll-back" href={permitted ? `/salary?month=${month}#salary-people` : "/salary"}>
+        ‹ 返回{permitted ? "按人草案" : "我的薪酬"}
+      </Link>
+      {!session ? <div className="skel skel-block" aria-hidden="true" /> : permitted ? (
+        <SalaryData key={month} month={month}>
+          <PersonDetails personKey={personKey} month={month} />
+        </SalaryData>
+      ) : <p className="empty">当前角色无权查看工资草案</p>}
     </main>
   );
 }
 
-function MonthFields({ person }: { person: RealtimeSalaryPerson }) {
-  const fields: { label: string; value: number }[] = [
+function PersonDetails({ personKey, month }: { personKey: string; month: string }) {
+  const { phase, payload, message, refresh } = useSalaryData();
+  if (phase === "loading") return <div className="skel skel-block" aria-hidden="true" />;
+  if (message) return (
+    <div className="payroll-warning" role="alert">
+      {message}
+      <button type="button" className="btn btn-ghost" onClick={() => void refresh()}>重新读取</button>
+    </div>
+  );
+  // 部分客户端导航会保留 URL 的中文百分号编码。优先匹配原值。
+  const person = payload?.people.find(row => row.person_key === personKey)
+    ?? payload?.people.find(row => encodeURIComponent(row.person_key) === personKey);
+  if (!payload || !person) return <p className="empty">{month} 暂无该员工的工资草案</p>;
+  const fields = [
     { label: "底薪", value: person.base },
-    { label: "上门", value: person.door },
-    { label: "线上", value: person.online },
-    { label: "门店", value: person.store },
-    { label: "配件", value: person.accessories },
-    { label: "应发", value: person.gross },
-    { label: "失误", value: person.mistake_total },
+    { label: "上门提成", value: person.door },
+    { label: "线上提成", value: person.online },
+    { label: "门店提成", value: person.store },
   ];
+  if (showAccessoriesColumn(payload)) fields.push({ label: "配件提成", value: person.accessories });
   if (typeof person.subsidy === "number") fields.push({ label: "补贴", value: person.subsidy });
   if (typeof person.bonus === "number") fields.push({ label: "奖金", value: person.bonus });
+  const after = shownAfterDeduction(person);
   return (
-    <div className="pm-grid">
-      {fields.map((field) => (
-        <article className="pm-field" key={field.label}>
-          <div className="pm-label">{field.label}</div>
-          <div className="pm-value">{money2(field.value)} 元</div>
-        </article>
-      ))}
-    </div>
+    <>
+      <h1 className="page-title">{person.display_name} <span className="payroll-draft">{month} 工资草案</span></h1>
+      <section className="payroll-person" aria-label="工资汇总">
+        <div><span>应发（元）</span><strong>{money2(person.gross)}</strong></div>
+        <div><span>失误扣款（元）</span><strong>{money2(person.mistake_total)}</strong></div>
+        <div><span>扣后（元）</span><strong className={after < 0 ? "payroll-negative" : undefined}>{money2(after)}</strong></div>
+      </section>
+      <section className="payroll-breakdown">
+        <h2 className="section-title">应发构成</h2>
+        <dl>
+          {fields.map(({ label, value }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{money2(value)} 元</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="payroll-caption">台账只提供月度汇总，暂无按日明细。</p>
+      </section>
+    </>
   );
 }

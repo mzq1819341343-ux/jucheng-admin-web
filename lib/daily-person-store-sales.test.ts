@@ -667,8 +667,10 @@ describe("daily sales source guard", () => {
     assert.match(page, /onlineTotal/);
     assert.match(page, /更新于 /);
     assert.match(page, /全部门店/);
-    assert.match(page, /ov-filter-label">月份/);
-    assert.match(page, /ov-filter-label">门店/);
+    const tools = readFileSync(new URL("../components/OverviewTools.tsx", import.meta.url), "utf8");
+    assert.match(page, /<Period month=\{selected\}/);
+    assert.match(tools, /select aria-label="月份" value=\{month.slice\(5\)\}/);
+    assert.match(tools, /select aria-label="门店" value=\{store\}/);
     assert.equal(page.includes("totals.online"), false);
     assert.equal(page.includes("最近成功抓取"), false);
     assert.equal(page.includes("0.3"), false);

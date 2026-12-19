@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import ExpenseSummary from "./ExpenseSummary";
 import { useRouter } from "next/navigation";
 import type { ExpenseClaim, Role } from "@/lib/data";
 import { EXPENSE_SCOPE_LABEL, isOverdueUnreimbursed, EXPENSE_OVERDUE_DAYS, type ExpenseScope, type ExpenseStatus } from "@/lib/expenses";
@@ -37,7 +38,7 @@ export default function ExpenseManager({
   userId: string | null;
   claimantName: string | null;
   /** 指令55-3：总览提醒条直达时初始状态筛选（?status=unreimbursed）。 */
-  initialStatusFilter?: "all" | ExpenseStatus;
+  initialStatusFilter?: "all" | "overdue" | ExpenseStatus;
 }) {
   const currentUserKey = userId ?? DEMO_OWN_ID;
   const router = useRouter();
@@ -54,7 +55,7 @@ export default function ExpenseManager({
           claimant_name: claimantName ?? "演示店员",
           status: "unreimbursed",
           reimbursed_at: null,
-          note: "演示样例，仅本人可见",
+          note: "演示单据，仅本人可见",
           created_by: DEMO_OWN_ID,
           created_at: "2026-10-08T00:00:00+08:00",
           updated_at: "2026-10-08T00:00:00+08:00",
@@ -63,8 +64,10 @@ export default function ExpenseManager({
     }
     return initialClaims;
   });
+  const [query, setQuery] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
   const [monthFilter, setMonthFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | ExpenseStatus>(initialStatusFilter);
+  const [statusFilter, setStatusFilter] = useState<"all" | "overdue" | ExpenseStatus>(initialStatusFilter);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [claimDate, setClaimDate] = useState(shanghaiDate);
   const [title, setTitle] = useState("");
@@ -81,15 +84,18 @@ export default function ExpenseManager({
     () => [...new Set(claims.map((c) => c.claim_date.slice(0, 7)))].sort((a, b) => b.localeCompare(a)),
     [claims]
   );
+  const term = query.trim().toLowerCase();
   // 指令52-3：月份 + 状态双筛选，列表、分类统计、汇总小计与导出共用同一可见范围。
   const visibleClaims = useMemo(
     () =>
       claims.filter(
         (c) =>
           (monthFilter === "all" || c.claim_date.startsWith(monthFilter)) &&
-          (statusFilter === "all" || c.status === statusFilter)
-      ),
-    [claims, monthFilter, statusFilter]
+          (statusFilter === "overdue" ? isOverdueClaim(c) : statusFilter === "all" || c.status === statusFilter) &&
+          (!term || [c.title, c.note, c.claimant_name, c.category, c.scope && EXPENSE_SCOPE_LABEL[c.scope]]
+            .join(" ").toLowerCase().includes(term))
+      ).sort((a,b) => b.claim_date.localeCompare(a.claim_date)),
+    [claims, monthFilter, statusFilter, term]
   );
   const visibleTotals = useMemo(
     () => ({
@@ -135,7 +141,7 @@ export default function ExpenseManager({
     ]);
   const exportBaseName = () =>
     `报销台账_${monthFilter === "all" ? "全部月份" : monthFilter}_${
-      statusFilter === "all" ? "全部状态" : statusFilter === "reimbursed" ? "已报销" : "未报销"
+      statusFilter === "overdue" ? "超期未报销" : statusFilter === "all" ? "全部状态" : statusFilter === "reimbursed" ? "已报销" : "未报销"
     }`;
 
   function exportCsv() {
@@ -164,7 +170,8 @@ export default function ExpenseManager({
 
   function resetForm() {
     setEditingId(null);
-    setClaimDate("");
+    dialog.current?.close();
+    setClaimDate(shanghaiDate());
     setTitle("");
     setCategory("其他");
     setAmount("");
@@ -176,6 +183,7 @@ export default function ExpenseManager({
 
   function startEdit(claim: ExpenseClaim) {
     setEditingId(claim.id);
+    dialog.current?.showModal();
     setClaimDate(claim.claim_date);
     setTitle(claim.title);
     setCategory(claim.category || "其他");
@@ -198,8 +206,8 @@ export default function ExpenseManager({
       return;
     }
     const amt = Number(amount);
-    if (amount.trim() === "" || !Number.isFinite(amt)) {
-      setMsg("金额须为数字");
+    if (!/^-?(?:\d+\.?\d{0,2}|\.\d{1,2})$/.test(amount.trim()) || !Number.isSafeInteger(Math.round(amt * 100))) {
+      setMsg("请输入金额，最多保留两位小数");
       return;
     }
     const now = new Date().toISOString();
@@ -211,7 +219,9 @@ export default function ExpenseManager({
       scope,
       claimant_name: claimant.trim() || null,
       status,
-      reimbursed_at: status === "reimbursed" ? now : null,
+      reimbursed_at: status === "reimbursed"
+        ? (claims.find(c => c.id === editingId && c.status === status)?.reimbursed_at ?? now)
+        : null,
       note: note.trim() || null,
     };
 
@@ -220,7 +230,7 @@ export default function ExpenseManager({
         setClaims((prev) =>
           prev.map((c) => (c.id === editingId ? { ...c, ...payload, updated_at: now } : c))
         );
-        setMsg("演示：已本地更新，未写库");
+        setMsg("已更新演示单据，仅本页有效");
       } else {
         setClaims((prev) => [
           {
@@ -232,7 +242,7 @@ export default function ExpenseManager({
           },
           ...prev,
         ]);
-        setMsg("演示：已加入本地列表，未写库");
+        setMsg("已添加演示单据，仅本页有效");
       }
       resetForm();
       return;
@@ -269,7 +279,6 @@ export default function ExpenseManager({
     if (ok) {
       setMsg("已保存");
       resetForm();
-      // 指令166：顶卡（未报销/已报销/本月花费）为服务端渲染，写成功后刷新使其与列表三面一致
       router.refresh();
     }
     setBusy(false);
@@ -285,7 +294,7 @@ export default function ExpenseManager({
     };
     if (localMode(claim, demo)) {
       setClaims((prev) => prev.map((c) => (c.id === claim.id ? { ...c, ...patch } : c)));
-      setMsg(demo ? "演示：已本地切换状态，未写库" : "已本地切换状态");
+      setMsg(demo ? "已更新演示状态，仅本页有效" : "已本地切换状态");
       return;
     }
     // 指令68-P0-6 乐观更新（骨架走 lib/optimistic）：先切换 UI，失败回滚
@@ -316,9 +325,10 @@ export default function ExpenseManager({
   }
 
   async function onDelete(claim: ExpenseClaim) {
+    if (!window.confirm(`删除「${claim.title}」的报销单（${money2(claim.amount)} 元）？`)) return;
     if (localMode(claim, demo)) {
       setClaims((prev) => prev.filter((c) => c.id !== claim.id));
-      setMsg(demo ? "演示：已从本地列表移除，未写库" : "已从本地列表移除");
+      setMsg(demo ? "演示单据已移除，仅本页有效" : "已从本地列表移除");
       return;
     }
     // 指令68-P0-6 乐观更新（骨架走 lib/optimistic）：先从列表移除，失败回滚
@@ -343,16 +353,30 @@ export default function ExpenseManager({
   }
 
   return (
-    <div>
-      <form onSubmit={onSubmit} style={{ marginBottom: 24 }}>
+    <>
+      <div className="ops-heading">
+        <h1 className="page-title">{role === "staff" ? "我的报销" : "报销台账"}</h1>
+        <button className="btn" type="button" disabled={busy} onClick={() => {
+          resetForm();
+          setMsg(null);
+          dialog.current?.showModal();
+        }}>新建报销</button>
+      </div>
+      <ExpenseSummary claims={claims} />
+      <dialog aria-labelledby="ops-form-title" ref={dialog} className="ops-expense-dialog" onCancel={e => { if (busy) e.preventDefault(); else setMsg(null); }}>
+        <div className="ops-heading">
+          <h2 className="section-title" id="ops-form-title">{editingId ? "编辑报销单" : "新建报销单"}</h2>
+          <button className="ops-text-action" type="button" disabled={busy} onClick={() => { resetForm(); setMsg(null); }}>关闭</button>
+        </div>
+      <form onSubmit={onSubmit}>
         <div className="form-row">
           <div className="field">
             <label htmlFor="expense-date">日期</label>
-            <input id="expense-date" type="date" value={claimDate} onChange={(e) => setClaimDate(e.target.value)} />
+            <input id="expense-date" type="date" required value={claimDate} onChange={e => setClaimDate(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="expense-title">事由</label>
-            <input id="expense-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="如：门店采购" />
+            <input id="expense-title" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="如：门店采购" />
           </div>
           <div className="field">
             <label htmlFor="expense-category">类别</label>
@@ -367,7 +391,7 @@ export default function ExpenseManager({
           </div>
           <div className="field">
             <label htmlFor="expense-amount">金额（元）</label>
-            <input id="expense-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+            <input id="expense-amount" required placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
           </div>
         </div>
         <div className="form-row">
@@ -395,151 +419,93 @@ export default function ExpenseManager({
           <label htmlFor="expense-note">备注（可空）</label>
           <input id="expense-note" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
-        <button type="submit" className="btn" disabled={busy}>{editingId ? "保存修改" : "新建报销"}</button>
-        {editingId ? (
-          <button type="button" className="btn btn-ghost" style={{ marginLeft: 10 }} onClick={resetForm}>取消编辑</button>
-        ) : null}
-        {msg ? <div className="access-msg" role="status">{msg}</div> : null}
+        <button type="submit" className="btn" disabled={busy}>{busy ? "保存中…" : editingId ? "保存修改" : "保存报销单"}</button>
+        {msg && <div className="access-msg" role="status">{msg}</div>}
       </form>
+      </dialog>
 
-      <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "flex-end" }}>
-        <div className="field" style={{ maxWidth: 260, marginBottom: 0 }}>
-          <label htmlFor="expense-month-filter">按月筛选</label>
-          <select id="expense-month-filter" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
+      <section className="ops-panel ops-expense-list">
+        <div className="ops-heading">
+          <h2 className="section-title">{role === "staff" ? "我创建的报销单" : "全部报销单"}</h2>
+          <div className="ops-exports">
+            <button type="button" className="ops-text-action" disabled={!visibleClaims.length || busy} onClick={exportCsv}>导出 CSV</button>
+            <button type="button" className="ops-text-action" disabled={!visibleClaims.length || busy} onClick={exportExcel}>导出 Excel</button>
+          </div>
+        </div>
+        <div className="ops-expense-filters">
+          <label className="ops-search">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="搜索报销单" placeholder="搜索事由、报销人或门店" />
+          </label>
+          <select aria-label="按月筛选" id="expense-month-filter" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
             <option value="all">全部月份</option>
-            {months.map((m) => <option key={m} value={m}>{m}</option>)}
+            {monthFilter !== "all" && !months.includes(monthFilter) && <option value={monthFilter}>{monthFilter}</option>}
+            {months.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
-        </div>
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label>按状态筛选</label>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {(
-              [
-                ["all", "全部"],
-                ["unreimbursed", "未报销"],
-                ["reimbursed", "已报销"],
-              ] as const
-            ).map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                className={`chip${statusFilter === v ? " chip-active" : ""}`}
-                aria-pressed={statusFilter === v}
-                onClick={() => setStatusFilter(v)}
-              >
-                {label}
-              </button>
+          <div className="ops-chips" role="group" aria-label="按状态筛选">
+            {([["all", "全部"], ["unreimbursed", "未报销"], ["overdue", "超期"], ["reimbursed", "已报销"]] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>{label}</button>
             ))}
           </div>
         </div>
-      </div>
-      <p className="access-msg" style={{ marginTop: 12 }} role="status">
-        当前筛选共 {visibleClaims.length} 笔 · 合计 {money2(visibleTotals.total)} 元（未报销{" "}
-        {money2(visibleTotals.unreimbursed)} 元 · 已报销 {money2(visibleTotals.reimbursed)} 元）；
-        分类统计与导出均按此范围。
-      </p>
-
-      {categoryStats.length > 0 ? (
-        <div style={{ margin: "18px 0 22px" }}>
-          <div className="net-panel-label">
-            <span className="en">BY CATEGORY</span> · 分类统计（{monthFilter === "all" ? "全部月份" : monthFilter} · 当前可见范围）
-          </div>
-          <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-            {categoryStats.map((s) => (
-              <div key={s.category} className="cat-row">
-                <span>{s.category}</span>
-                <span
-                  aria-hidden
-                  style={{
-                    display: "block",
-                    height: 10,
-                    borderRadius: 5,
-                    background: "var(--border)",
-                    overflow: "hidden",
-                  }}
-                >
-                  <span
-                    style={{
-                      display: "block",
-                      height: "100%",
-                      width: `${categoryMax > 0 ? Math.max(2, (s.total / categoryMax) * 100) : 0}%`,
-                      background: "var(--gold)",
-                      borderRadius: 5,
-                    }}
-                  />
-                </span>
-                <span className="cat-value">
-                  {money2(s.total)} 元 · {s.count} 笔
-                </span>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
-            <button type="button" className="btn btn-ghost" onClick={exportCsv}>
-              导出 CSV（当前筛选）
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={exportExcel}>
-              导出 Excel（当前筛选）
-            </button>
-          </div>
+        {msg && <p className="ops-message" role="status">{msg}</p>}
+        <div className="ops-expense-count" role="status">
+          <span>{statusFilter === "overdue" && `未报销超过 ${OVERDUE_DAYS} 天 · `}筛选结果 {visibleClaims.length} 笔 · 合计 <strong>¥ {money2(visibleTotals.total)}</strong></span>
+          <span>未报销 {money2(visibleTotals.unreimbursed)} 元 · 已报销 {money2(visibleTotals.reimbursed)} 元</span>
         </div>
-      ) : null}
-
-      {visibleClaims.length === 0 ? (
-        <p className="empty">暂无报销记录。可先用上方表单新建；未报销也计入当月已发生公司花费。</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="report expense-table">
-            <thead>
-              <tr>
-                <th>日期</th>
-                <th style={{ textAlign: "left" }}>事由</th>
-                <th>类别</th>
-                <th>金额（元）</th>
-                <th>门店 / 公司</th>
-                <th>报销人</th>
-                <th>状态</th>
-                <th>操作</th>
-              </tr>
-            </thead>
+        {!visibleClaims.length ? (
+          <div className="ops-empty">
+            {claims.length === 0 ? "暂无记录，点「新建报销」登记第一笔。" : (
+              <>没有符合条件的报销单。<button className="ops-text-action" type="button" onClick={() => {setQuery(""); setMonthFilter("all"); setStatusFilter("all");}}>清除筛选</button></>
+            )}
+          </div>
+        ) : (
+          <table className="ops-table ops-expenses">
+            <thead><tr><th>事由 / 日期</th><th>归属 / 报销人</th><th>金额（元）</th><th>状态</th><th>操作</th></tr></thead>
             <tbody>
-              {visibleClaims.map((claim) => (
+              {visibleClaims.map(claim => (
                 <tr key={claim.id}>
-                  <td>{claim.claim_date}</td>
-                  <td style={{ textAlign: "left", whiteSpace: "normal" }}>
-                    {claim.title}
-                    {claim.note ? <div className="access-msg">{claim.note}</div> : null}
+                  <td data-label="事由">
+                    <div><strong>{claim.title}</strong><small>{claim.claim_date} · {claim.category || "其他"}</small>{claim.note && <small>{demo && claim.note.startsWith("演示种子") ? "演示单据" : claim.note}</small>}</div>
                   </td>
-                  <td>{claim.category}</td>
-                  <td>{money2(claim.amount)}</td>
-                  <td>{claim.scope ? EXPENSE_SCOPE_LABEL[claim.scope] : "—"}</td>
-                  <td>{claim.claimant_name ?? (claim.created_by ? "—" : "系统种子")}</td>
-                  <td>
-                    <span className={`status-badge ${claim.status === "reimbursed" ? "is-done" : "is-pending"}`}>
-                      {claim.status === "reimbursed" ? "已报销" : "未报销"}
-                    </span>
-                    {isOverdueClaim(claim) ? (
-                      <>
-                        {" "}
-                        <span className="status-badge is-overdue" title={`发生日距今超过 ${OVERDUE_DAYS} 天仍未报销`}>
-                          超期
-                        </span>
-                      </>
-                    ) : null}
+                  <td data-label="归属">
+                    <div>{claim.scope ? EXPENSE_SCOPE_LABEL[claim.scope] : "—"}<small>{claim.claimant_name || "未填报销人"}</small></div>
                   </td>
-                  <td style={{ whiteSpace: "normal" }}>
-                    <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void toggleStatus(claim)}>
-                      {claim.status === "reimbursed" ? "改回未报销" : "标为已报销"}
-                    </button>{" "}
-                    <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => startEdit(claim)}>编辑</button>{" "}
-                    <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void onDelete(claim)}>删除</button>
+                  <td data-label="金额（元）"><strong>{money2(claim.amount)}</strong></td>
+                  <td data-label="状态">
+                    <div>
+                      <span className={claim.status === "reimbursed" ? "ops-badge" : "ops-badge ops-pending"}>{claim.status === "reimbursed" ? "已报销" : "未报销"}</span>
+                      {isOverdueClaim(claim) && <small className="ops-overdue">超期 · 超过 {OVERDUE_DAYS} 天</small>}
+                    </div>
+                  </td>
+                  <td data-label="操作">
+                    <div className="ops-expense-actions">
+                      <button type="button" className="ops-text-action" disabled={busy} onClick={() => void toggleStatus(claim)}>
+                        {claim.status === "reimbursed" ? "改回未报销" : "标为已报销"}
+                      </button>
+                      <button type="button" className="ops-text-action" disabled={busy} onClick={() => startEdit(claim)}>编辑</button>
+                      <button type="button" className="ops-text-action ops-delete" disabled={busy} onClick={() => void onDelete(claim)}>删除</button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        )}
+        <p className="ops-note">分类统计和导出仅包含筛选结果。费用按发生日计入，超过 {OVERDUE_DAYS} 天未报销会标记超期。</p>
+      </section>
+      {categoryStats.length > 0 && (
+        <section className="ops-panel ops-category">
+          <h2 className="section-title">分类统计</h2>
+          {categoryStats.map(s => (
+            <div key={s.category} className="ops-category-row">
+              <span>{s.category}</span>
+              <div aria-hidden="true"><div style={{width:`${categoryMax > 0 ? Math.max(0, s.total / categoryMax * 100) : 0}%`}} /></div>
+              <span>{money2(s.total)} 元 · {s.count} 笔</span>
+            </div>
+          ))}
+        </section>
       )}
-    </div>
+    </>
   );
 }

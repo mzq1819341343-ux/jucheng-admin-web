@@ -17,15 +17,18 @@ export default function BusinessAccessToggles({
   initialGranted,
   demo,
   businesses,
+  onSaved,
 }: {
   userId: string;
   initialGranted: string[];
   demo: boolean;
   /** 来自 businesses 表。空列表时退回内置板块，避免勾选区空白。 */
   businesses?: BusinessDef[];
+  onSaved: (next: string[]) => void;
 }) {
   const options = businesses && businesses.length > 0 ? businesses : FALLBACK_BUSINESSES;
-  const [granted, setGranted] = useState<string[]>(initialGranted);
+  const [pending, setPending] = useState<string[] | null>(null);
+  const granted = pending ?? initialGranted;
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,16 +37,15 @@ export default function BusinessAccessToggles({
       ? [...granted, businessId]
       : granted.filter((g) => g !== businessId);
     if (demo || !isSupabaseConfigured()) {
-      setGranted(next);
-      setMsg("演示：仅本地演示，未落库");
+      onSaved(next);
+      setMsg("演示修改，仅本页有效");
       return;
     }
     setBusy(true);
     setMsg(null);
-    const prev = granted;
     const ok = await runOptimistic<null>({
-      apply: () => setGranted(next),
-      rollback: () => setGranted(prev),
+      apply: () => setPending(next),
+      rollback: () => setPending(null),
       request: async () => {
         const supabase = await createBrowserSupabase();
         const { error } = checked
@@ -59,7 +61,11 @@ export default function BusinessAccessToggles({
       },
       onError: (m) => setMsg(`保存失败，已回滚：${m}`),
     });
-    if (ok) setMsg("已保存");
+    if (ok) {
+      onSaved(next);
+      setMsg("已保存");
+    }
+    setPending(null);
     setBusy(false);
   }
 
@@ -74,16 +80,16 @@ export default function BusinessAccessToggles({
               disabled={busy}
               onChange={(e) => onToggle(b.id, e.target.checked)}
             />
-            {b.name}（<span className="en">{b.en}</span>）
+            {b.name}
           </label>
         ) : (
           <span key={b.id} className="access-toggle access-toggle-off">
-            <input type="checkbox" disabled checked={false} readOnly aria-label={`${b.name}（即将开放，不可勾）`} />
-            {b.name}（即将开放，不可勾）
+            <input type="checkbox" disabled checked={false} readOnly aria-label={`${b.name}（未开放）`} />
+            {b.name}（未开放）
           </span>
         )
       )}
-      {msg ? <div className="access-msg">{msg}</div> : null}
+      {msg ? <div className="access-msg" role="status">{msg}</div> : null}
     </div>
   );
 }

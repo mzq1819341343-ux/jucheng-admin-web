@@ -359,7 +359,7 @@ describe("compare page source", () => {
   it("reads daily totals through the shared owner reader and leaves the overview page alone", () => {
     const lib = readFileSync(new URL("./compare-months.ts", import.meta.url), "utf8");
     const loader = readFileSync(new URL("./compare-load.ts", import.meta.url), "utf8");
-    const page = readFileSync(new URL("../app/(console)/business/aihuishou/compare/page.tsx", import.meta.url), "utf8");
+    const page = readFileSync(new URL("../components/StoreCompare.tsx", import.meta.url), "utf8");
     const overview = readFileSync(new URL("../app/(console)/page.tsx", import.meta.url), "utf8");
     assert.match(lib, /presentDailySales/);
     assert.match(loader, /readDailySalesForOwner/);

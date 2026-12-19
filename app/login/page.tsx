@@ -28,11 +28,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     if (!configured) {
-      setError(
-        demoAllowed
-          ? "Supabase 尚未配置：先按 README 完成建项目与环境变量，再用邮箱密码登录。也可以直接进入演示模式看界面。"
-          : "Supabase 尚未配置：先按 README 完成建项目与环境变量，再用邮箱密码登录。"
-      );
+      setError("登录暂不可用，请联系管理员。");
       return;
     }
     setBusy(true);
@@ -92,18 +88,12 @@ export default function LoginPage() {
         <div className="login-brand-rule" aria-hidden="true" />
       </div>
       <div className="card form-card login-card">
-        <h1 className="page-title login-title">登录公司后台</h1>
-        <p className="page-desc">使用分配的邮箱与密码登录。</p>
+        <h1 className="page-title login-title">{configured ? "登录聚成后台" : demoAllowed ? "体验聚成经营后台" : "登录暂不可用"}</h1>
+        <p className="page-desc">{configured ? "使用分配的邮箱与密码登录。" : demoAllowed
+          ? "使用演示数据查看门店经营、工资和报销。进入后可在右上角切换老板、合伙人和店员。"
+          : "请联系管理员开通登录服务。"}</p>
 
-        {!configured ? (
-          <div className="notice">
-            {demoAllowed
-              ? "当前部署尚未连接 Supabase（环境变量未配）：登录暂不可用，可先进入演示模式查看三角色界面差异；正式启用步骤见仓库 README。"
-              : "当前部署尚未连接 Supabase（环境变量未配）：登录暂不可用；正式启用步骤见仓库 README。"}
-          </div>
-        ) : null}
-
-        <form onSubmit={onSubmit}>
+        {configured ? <form onSubmit={onSubmit}>
           <div className="field">
             <label htmlFor="email">邮箱</label>
             <input
@@ -132,16 +122,13 @@ export default function LoginPage() {
           <button type="submit" className="btn" disabled={busy} style={{ width: "100%" }}>
             {busy ? "登录中…" : "登录"}
           </button>
-        </form>
+        </form> : null}
 
         {demoAllowed ? (
           <div style={{ marginTop: 18 }}>
-            <button type="button" className="btn btn-ghost btn-sheen" onClick={enterDemo} style={{ width: "100%" }}>
-              进入演示模式（免登录看界面）
+            <button type="button" className={configured ? "btn btn-ghost" : "btn"} onClick={enterDemo} style={{ width: "100%" }}>
+              进入演示后台
             </button>
-            <p className="page-desc" style={{ marginTop: 10, fontSize: 13 }}>
-              演示模式使用 v3.3 汇总样例口径，可在页面顶部切换老板 / 合伙人 / 店员，查看权限差异。
-            </p>
           </div>
         ) : null}
       </div>

@@ -1,0 +1,356 @@
+/* 工资明细保留一份表格，容器变窄后按员工分组，姓名和数字不重叠。 */
+.app-shell .salary-page {
+  --sal-fs-page: 26px;
+  --sal-fs-title: 17px;
+  --sal-fs-body: 14px;
+  --sal-fs-meta: 13px;
+  --sal-pad: clamp(14px, 2vw, 22px);
+  --sal-gap: 14px;
+  --sal-stack: 20px;
+  --sal-radius: 14px;
+  --salary-ink: #16243b;
+  --salary-muted: #637185;
+  --salary-line: #e1e7ed;
+  --salary-main: #116c58;
+  color: var(--salary-ink);
+  font-variant-numeric: tabular-nums;
+  container: salary / inline-size;
+}
+.app-shell .salary-page h1 { overflow-wrap: anywhere; }
+.app-shell .salary-page .salary-toolbar,
+.app-shell .salary-page .payroll-ledger-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.app-shell .salary-page .salary-toolbar .section-title,
+.app-shell .salary-page .payroll-ledger-head .section-title,
+.app-shell .salary-page .salary-actions { margin: 0; }
+.app-shell .salary-page #salary-people:target { box-shadow: none; }
+.salary-page .payroll-draft {
+  display: inline-block;
+  margin-inline-start: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #92540e;
+  background: #fff4dd;
+  font-weight: 550;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.salary-page .payroll-when {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--salary-line);
+  background: #fff;
+}
+.salary-page .payroll-month {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 8.5rem;
+  padding: 0 10px;
+  font-weight: 550;
+}
+.salary-page .payroll-month input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.salary-page .payroll-when button,
+.salary-page .payroll-when input {
+  color: var(--salary-ink);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 550;
+  min-height: 38px;
+  min-width: 0;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.salary-page .payroll-when button { padding-inline: 13px; font-size: 21px; }
+.salary-page .payroll-when button:last-child {
+  border-left: 1px solid var(--salary-line);
+  color: var(--salary-main);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.salary-page .payroll-when button:hover:not(:disabled) { background: #edf6f4; border-radius: 8px; }
+.salary-page .payroll-when button:disabled { cursor: default; color: var(--salary-muted); }
+.app-shell .salary-page .salary-main { gap: 16px; }
+.app-shell .salary-page .salary-staff { grid-template-columns: 1fr; }
+.app-shell .salary-page .kpi-row { gap: 12px; }
+.app-shell .salary-page .kpi-row > .kpi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  padding: var(--sal-pad);
+  gap: 8px;
+  border-radius: var(--sal-radius);
+  border: 1px solid var(--salary-line);
+  background: white;
+}
+.app-shell .salary-page .kpi-row > .kpi-card::before { display: none; }
+.app-shell .salary-page .kpi-label { font-size: 13px; margin-bottom: 0; color: var(--salary-muted); }
+.app-shell .salary-page .kpi-row .kpi-value {
+  font-size: clamp(14px, calc(32px * var(--kpi-scale, 1)), 25px);
+  font-weight: 660;
+  line-height: 1.3;
+  color: var(--salary-ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  display: block;
+  max-width: 100%;
+}
+.app-shell .salary-page .kpi-row .kpi-unit { font-size: 12px; font-weight: 500; }
+.app-shell .salary-page .kpi-row .kpi-positive { color: var(--salary-main); }
+.app-shell .salary-page .kpi-row .kpi-negative,
+.app-shell .salary-page .payroll-negative { color: #b23a35; }
+.salary-page .payroll-ledger,
+.salary-page .payroll-person,
+.salary-page .payroll-breakdown {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--salary-line);
+  border-radius: var(--sal-radius);
+  padding: var(--sal-pad);
+}
+.salary-page .payroll-caption {
+  color: var(--salary-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 5px 0 0;
+}
+.salary-page .payroll-warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #965502;
+  padding: 12px;
+  background: #fff7e6;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.app-shell .salary-page .payroll-list { margin-top: 18px; border-radius: 10px; }
+.app-shell .salary-page table.report,
+.app-shell .salary-page table.report.employee-roster { table-layout: auto; min-width: 100%; }
+.app-shell .salary-page table.report :is(th, td) {
+  font-size: 13px;
+  padding: 12px 9px;
+  vertical-align: middle;
+  border-bottom-color: #e9edf2;
+  position: static;
+  white-space: nowrap;
+}
+.app-shell .salary-page table.report td.commission-cell { white-space: normal; min-width: min(300px, 55cqi); }
+.app-shell .salary-page table.report :is(th, td):first-child { position: static; }
+.app-shell .salary-page table.report thead th {
+  color: var(--salary-muted);
+  background: #f5f8fa;
+  font-weight: 550;
+}
+.app-shell .salary-page table.report.salary-people td { font-size: 14px; }
+.app-shell .salary-page table.report.salary-people tr.total td { background: #f3f8f7; }
+.app-shell .salary-page table.report.salary-people tr:is(.is-open,:hover) td { background: #f4faf8; }
+.app-shell .salary-page table.salary-people .payroll-name div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.app-shell .salary-page table.salary-people .payroll-name a,
+.app-shell .salary-page .payroll-back {
+  display: inline-block;
+  padding: 5px 0;
+  color: var(--salary-main);
+  font-weight: 600;
+  text-decoration: none;
+}
+.app-shell .salary-page .payroll-back { margin-bottom: 14px; }
+.app-shell .salary-page :is(.payroll-name a,.payroll-back):hover { text-decoration: underline; }
+.app-shell .salary-page table.report .payroll-gross,
+.app-shell .salary-page table.report .payroll-net { font-weight: 650; }
+.app-shell .salary-page table.report .payroll-net { color: var(--salary-main); }
+.app-shell .salary-page table.salary-people button.salary-row-edit {
+  padding: 6px 10px;
+  min-height: 32px;
+  margin: 0;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.app-shell .salary-page table.report.salary-people .mistake-editor td {
+  white-space: normal !important;
+  padding: 16px;
+  background: #f8fafc;
+  text-align: left;
+}
+.salary-page .payroll-edits,
+.salary-page .mistake-line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+}
+.salary-page .payroll-edits { border-bottom: 1px solid var(--salary-line); padding-bottom: 18px; }
+.salary-page .mistake-line { grid-template-columns: minmax(0, 1fr) minmax(145px, .8fr) minmax(0, 1fr) auto; }
+.salary-page .payroll-edits p { grid-column: 1 / -1; }
+.app-shell .salary-page .mistake-editor :is(.field,label) { margin: 0; min-width: 0; }
+.app-shell .salary-page .mistake-editor input { margin-top: 5px; width: 100%; min-width: 0; }
+.app-shell .salary-page .mistake-editor .salary-meta { margin-bottom: 12px; color: var(--salary-ink); font-weight: 600; }
+.app-shell .salary-page .mistake-editor [role="alert"] { color: #b23a35; }
+.app-shell .salary-page .mistake-editor .form-row { justify-content: flex-end; }
+
+.app-shell .salary-page .salary-fold {
+  border: 1px solid var(--salary-line);
+  border-radius: var(--sal-radius);
+  padding: 0 var(--sal-pad);
+  box-shadow: none;
+}
+.app-shell .salary-page .salary-folds { gap: 10px; }
+.app-shell .salary-page .salary-fold[open] { padding-bottom: var(--sal-pad); }
+.app-shell .salary-page .salary-fold summary { font-size: 15px; min-height: 56px; }
+.app-shell .salary-page .salary-fold > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid var(--salary-muted);
+  border-bottom: 1.5px solid var(--salary-muted);
+  transform: rotate(45deg);
+}
+.app-shell .salary-page .salary-fold[open] > summary::after { transform: rotate(225deg); }
+.app-shell .salary-page .salary-fold .card { border-color: var(--salary-line); }
+.app-shell .salary-page .salary-tier button { justify-self: start; }
+.app-shell .salary-page .salary-fold-body :is(.field, .form-row) { min-width: 0; max-width: 100%; }
+.app-shell .salary-page .salary-fold-body :is(input, textarea, select) { min-width: 0; max-width: 100%; }
+.app-shell .salary-page .salary-fold table.employee-roster :is(input,select) { min-width: 100px; }
+.salary-page .payroll-person {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 18px;
+}
+.salary-page .payroll-person span { color: var(--salary-muted); font-size: 13px; }
+.salary-page .payroll-person strong {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  font-size: clamp(18px, 3cqi, 26px);
+}
+.salary-page .payroll-person > div:last-child { color: var(--salary-main); }
+.salary-page .payroll-breakdown { margin-top: var(--sal-stack); }
+.app-shell .salary-page .payroll-breakdown .section-title { margin: 0; }
+.salary-page .payroll-breakdown dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--salary-line);
+}
+.salary-page .payroll-breakdown dt { color: var(--salary-muted); }
+.salary-page .payroll-breakdown dd { margin: 0; font-weight: 600; }
+
+@container salary (max-width: 920px) {
+  .app-shell .salary-page .payroll-list { overflow: visible; }
+  .app-shell .salary-page table.report.salary-people,
+  .app-shell .salary-page table.report.salary-people tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .app-shell .salary-page table.report.salary-people thead { display: none; }
+  .app-shell .salary-page table.report.salary-people tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 123px), 1fr));
+    gap: 14px 12px;
+    border: 1px solid var(--salary-line);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 12px;
+  }
+  .app-shell .salary-page table.report.salary-people tr.total,
+  .app-shell .salary-page table.report.salary-people tr.is-open,
+  .app-shell .salary-page table.report.salary-people tr.mistake-editor { background: #f3f8f7; }
+  .app-shell .salary-page table.report.salary-people tr.is-open {
+    border-radius: 12px 12px 0 0;
+    border-bottom: none;
+  }
+  .app-shell .salary-page table.report.salary-people tr.mistake-editor {
+    display: block;
+    margin-top: 0;
+    border-radius: 0 0 12px 12px;
+  }
+  .app-shell .salary-page table.report.salary-people tbody tr td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    position: static;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .app-shell .salary-page table.report.salary-people tr td.payroll-name {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--salary-line);
+    font-size: 16px;
+    order: -4;
+  }
+  .app-shell .salary-page table.report.salary-people td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: var(--salary-muted);
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .app-shell .salary-page table.report.salary-people td.payroll-gross { order: -3; font-size: 17px; }
+  .app-shell .salary-page table.report.salary-people td.payroll-net { order: -2; font-size: 17px; }
+  .app-shell .salary-page table.report.salary-people td.payroll-minus { order: -1; }
+  .app-shell .salary-page .mistake-line { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .app-shell .salary-page .salary-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container salary (max-width: 560px) {
+  .app-shell .salary-page .salary-toolbar { align-items: flex-start; }
+  .app-shell .salary-page .payroll-when { width: 100%; }
+  .app-shell .salary-page .payroll-month { flex: 1; }
+  .app-shell .salary-page .payroll-when input { flex: 1; text-align: center; font-size: 16px; }
+  .app-shell .salary-page .kpi-row { gap: 10px; }
+  .app-shell .salary-page .kpi-row > .kpi-card { padding: 12px; }
+  .app-shell .salary-page .kpi-row .kpi-value { font-size: clamp(14px, calc(25px * var(--kpi-scale, 1)), 19px); }
+  .app-shell .salary-page .payroll-ledger { padding: 0; background: transparent; border: none; }
+  .app-shell .salary-page .payroll-ledger-head { margin-top: 6px; }
+  .app-shell .salary-page .payroll-ledger-head .salary-actions,
+  .app-shell .salary-page .payroll-ledger-head .salary-actions-row { width: 100%; }
+  .app-shell .salary-page .payroll-ledger-head .btn { flex: 1; }
+  .app-shell .salary-page .payroll-list { margin-top: 0; }
+  .app-shell .salary-page table.report.salary-people tr {
+    background: #fff;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+  .app-shell .salary-page .mistake-line,
+  .app-shell .salary-page .payroll-edits { grid-template-columns: 1fr; }
+  .app-shell .salary-page .mistake-editor input { font-size: 16px; }
+  .app-shell .salary-page .mistake-editor .form-row { justify-content: stretch; }
+  .app-shell .salary-page .mistake-editor .btn { flex: 1; }
+  .app-shell .salary-page .payroll-person { grid-template-columns: minmax(0,1fr); }
+  .app-shell .salary-page .payroll-person > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .app-shell .salary-page .payroll-person strong { margin: 0; }
+}
+@container salary (max-width: 310px) {
+  .app-shell .salary-page .salary-metrics,
+  .app-shell .salary-page table.report.salary-people tr { grid-template-columns: minmax(0,1fr); }
+}

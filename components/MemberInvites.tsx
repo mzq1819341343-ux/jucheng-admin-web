@@ -27,6 +27,7 @@ export default function MemberInvites({
   tableReady,
   userId,
   businesses,
+  onAligned,
 }: {
   initialInvites: MemberInvite[];
   members: { id: string; display_name: string | null }[];
@@ -34,6 +35,7 @@ export default function MemberInvites({
   tableReady: boolean;
   userId: string | null;
   businesses?: BusinessDef[];
+  onAligned: (id: string, invite: MemberInvite) => void;
 }) {
   const businessList = businesses && businesses.length > 0 ? businesses : FALLBACK_BUSINESSES;
   const [invites, setInvites] = useState<MemberInvite[]>(initialInvites);
@@ -84,7 +86,7 @@ export default function MemberInvites({
     };
     if (demo || !isSupabaseConfigured()) {
       setInvites((xs) => [row, ...xs]);
-      setMsg("演示：意向已登记（未落库）。下一步去 Supabase 控制台用该邮箱发邀请。");
+      setMsg("演示登记完成，仅本页有效。没有发送邀请邮件。");
       setEmail("");
       setNote("");
       return;
@@ -114,7 +116,7 @@ export default function MemberInvites({
       onError: (m) => setMsg(`登记失败，已回滚：${m}`),
     });
     if (okAdd) {
-      setMsg("意向已登记。下一步去 Supabase 控制台用该邮箱发邀请，对方设密注册后回本页一键对齐。");
+      setMsg("意向已登记。请到账号后台用该邮箱发邀请，对方设密注册后回本页一键对齐。");
       setEmail("");
       setNote("");
     }
@@ -123,7 +125,7 @@ export default function MemberInvites({
 
   async function align(invite: MemberInvite) {
     const target = matchInviteByEmail(invite.email, members);
-    if (!target) return;
+    if (!target || target.id === userId) return;
     const ok = window.confirm(
       `确认一键对齐？\n邮箱：${invite.email}\n写入角色：${INVITE_ROLE_LABEL[invite.intended_role]}\n业务授权：${bizName(invite.intended_businesses)}\n（只按邮箱精确匹配的账号对齐，不会改其他人）`
     );
@@ -136,7 +138,8 @@ export default function MemberInvites({
             : i
         )
       );
-      setMsg(`演示：已本地对齐 ${invite.email}（未落库）。`);
+      onAligned(target.id, invite);
+      setMsg(`已模拟对齐 ${invite.email}，仅本页有效。`);
       return;
     }
     // 指令68-P0-6 乐观更新（骨架走 lib/optimistic）：确认后先把名单行标为已对齐，
@@ -180,6 +183,7 @@ export default function MemberInvites({
       onError: (m) => setMsg(`对齐失败，名单状态已回滚：${m}`),
     });
     if (okAlign) {
+      onAligned(target.id, invite);
       setMsg(`已对齐：${invite.email} 的角色与业务授权已按意向写入，对方重新打开页面即生效。`);
     }
     setBusy(null);
@@ -189,7 +193,7 @@ export default function MemberInvites({
     if (!window.confirm(`删除这条意向？${invite.email}（只删名单登记，不影响已注册账号）`)) return;
     if (demo || !isSupabaseConfigured()) {
       setInvites((xs) => xs.filter((i) => i.id !== invite.id));
-      setMsg("演示：已本地删除（未落库）。");
+      setMsg("演示删除，仅本页有效。");
       return;
     }
     // 指令68-P0-6 乐观更新（骨架走 lib/optimistic）：先移除，失败回滚
@@ -209,11 +213,11 @@ export default function MemberInvites({
   }
 
   return (
-    <div className="card">
-      <p className="page-desc" style={{ marginTop: 0 }}>
-        先登记意向。邀请在账号后台发送，对方注册后回本页对齐。
+    <div className="ops-panel ops-invites">
+      <p className="ops-note">
+        这里只登记意向。请到账号后台发送邀请，对方注册后再回本页核对角色和业务授权。
       </p>
-      <form onSubmit={addInvite} style={{ marginBottom: 8 }}>
+      <form onSubmit={addInvite}>
         <div className="form-row">
           <div className="field">
             <label htmlFor="invite-email">邮箱</label>
@@ -263,17 +267,17 @@ export default function MemberInvites({
             </div>
           </div>
         </div>
-        <button type="submit" className="btn" disabled={busy === "add"}>
+        <button type="submit" className="btn" disabled={busy !== null}>
           登记意向
         </button>
       </form>
-      {msg ? <p className="access-msg">{msg}</p> : null}
+      {msg ? <p className="access-msg" role="status">{msg}</p> : null}
 
       {invites.length === 0 ? (
         <p className="empty">暂无待邀请记录：使用上方表单登记第一条。</p>
       ) : (
-        <div className="table-wrap" style={{ marginTop: 14 }}>
-          <table className="report">
+        <div className="ops-invite-records">
+          <table className="ops-table">
             <thead>
               <tr>
                 <th style={{ textAlign: "left" }}>邮箱</th>
@@ -289,11 +293,11 @@ export default function MemberInvites({
                 const target = inv.status === "pending" ? matchInviteByEmail(inv.email, members) : null;
                 return (
                   <tr key={inv.id}>
-                    <td style={{ textAlign: "left" }}>{inv.email}</td>
-                    <td>{INVITE_ROLE_LABEL[inv.intended_role]}</td>
-                    <td style={{ textAlign: "left", whiteSpace: "normal" }}>{bizName(inv.intended_businesses)}</td>
-                    <td style={{ textAlign: "left", whiteSpace: "normal" }}>{inv.note ?? "—"}</td>
-                    <td>
+                    <td data-label="邮箱">{inv.email}</td>
+                    <td data-label="意向角色">{INVITE_ROLE_LABEL[inv.intended_role]}</td>
+                    <td data-label="意向授权">{bizName(inv.intended_businesses)}</td>
+                    <td data-label="备注">{inv.note ?? "—"}</td>
+                    <td data-label="状态">
                       {inv.status === "aligned" ? (
                         <span className="tag tag-ok">已对齐</span>
                       ) : target ? (
@@ -302,13 +306,13 @@ export default function MemberInvites({
                         <span className="tag tag-pending">待注册</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="操作">
                       {inv.status === "pending" && target ? (
                         <button
                           type="button"
                           className="btn"
                           style={{ padding: "6px 12px", fontSize: 13 }}
-                          disabled={busy === inv.id}
+                          disabled={busy !== null}
                           onClick={() => align(inv)}
                         >
                           一键对齐
@@ -318,7 +322,7 @@ export default function MemberInvites({
                         type="button"
                         className="btn btn-ghost"
                         style={{ padding: "6px 12px", fontSize: 13 }}
-                        disabled={busy === inv.id}
+                        disabled={busy !== null}
                         onClick={() => removeInvite(inv)}
                       >
                         删除
